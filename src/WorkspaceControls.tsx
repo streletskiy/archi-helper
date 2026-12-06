@@ -7,22 +7,56 @@ export type WorkspaceAction = { label: string; icon: ReactNode; onClick: () => v
 
 export function ActionMenu({ label, actions, disabled }: { label: string; actions: WorkspaceAction[]; disabled?: boolean }) {
   const ref = useRef<HTMLDetailsElement>(null);
+  const trigger = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const close = (restoreFocus = false) => {
+    ref.current?.removeAttribute('open');
+    if (panel.current?.matches(':popover-open')) panel.current.hidePopover();
+    if (restoreFocus) trigger.current?.focus();
+  };
   useEffect(() => {
-    const close = (event: PointerEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !ref.current?.contains(event.target as Node)) ref.current?.removeAttribute('open');
+    const outside = (event: PointerEvent) => {
+      if (ref.current?.open && !ref.current.contains(event.target as Node)) close();
     };
-    document.addEventListener('pointerdown', close); document.addEventListener('keydown', close);
-    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !ref.current?.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    };
+    const dismissOnScroll = (event: Event) => {
+      if (ref.current?.open && (!(event.target instanceof Node) || !panel.current?.contains(event.target))) {
+        close(!!panel.current?.contains(document.activeElement));
+      }
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    window.addEventListener('resize', dismissOnScroll);
+    window.addEventListener('scroll', dismissOnScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('resize', dismissOnScroll);
+      window.removeEventListener('scroll', dismissOnScroll, true);
+    };
   }, []);
+  useEffect(() => { if (disabled) close(); }, [disabled]);
   return <details className="action-menu" ref={ref} onToggle={() => {
-    const element=ref.current,panel=element?.querySelector<HTMLElement>('.action-menu-items');
-    if(!element?.open||!panel)return;
-    const box=element.getBoundingClientRect();
-    panel.style.left=`${Math.max(12,Math.min(window.innerWidth-panel.offsetWidth-12,box.right-panel.offsetWidth))}px`;
-    panel.style.top=`${Math.max(12,Math.min(window.innerHeight-panel.offsetHeight-12,box.bottom+4))}px`;
+    const popup = panel.current, anchor = trigger.current;
+    if (!popup || !anchor) return;
+    if (!ref.current?.open) {
+      if (popup.matches(':popover-open')) popup.hidePopover();
+      return;
+    }
+    if (!popup.matches(':popover-open')) popup.showPopover();
+    const box = anchor.getBoundingClientRect();
+    const below = box.bottom + 5;
+    const top = below + popup.offsetHeight <= window.innerHeight - 12 ? below : box.top - popup.offsetHeight - 5;
+    popup.style.left = `${Math.max(12, Math.min(window.innerWidth - popup.offsetWidth - 12, box.right - popup.offsetWidth))}px`;
+    popup.style.top = `${Math.max(12, top)}px`;
   }}>
-    <summary aria-label={label} title={label} aria-disabled={disabled} tabIndex={disabled ? -1 : 0} onClick={event => { if (disabled) event.preventDefault(); }}><Ellipsis size={17}/></summary>
-    <div className="action-menu-items">{actions.map(action => <button key={action.label} disabled={disabled} className={action.danger ? 'danger-text' : ''} onClick={() => { ref.current?.removeAttribute('open'); action.onClick(); }}>{action.icon}{action.label}</button>)}</div>
+    <summary ref={trigger} aria-label={label} title={label} aria-disabled={disabled} tabIndex={disabled ? -1 : 0} onClick={event => { if (disabled) event.preventDefault(); }}><Ellipsis size={17}/></summary>
+    <div ref={panel} popover="manual" className="action-menu-items">{actions.map(action => <button key={action.label} disabled={disabled} className={action.danger ? 'danger-text' : ''} onClick={() => { close(true); action.onClick(); }}>{action.icon}{action.label}</button>)}</div>
   </details>;
 }
 
@@ -40,14 +74,16 @@ export function ProjectPicker({ projects, project, disabled, onSelect, onCreate 
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, [open]);
-  const filtered = projects.filter(p => !p.archivedAt && `${p.name} ${p.path}`.toLowerCase().includes(query.toLowerCase()));
+  const filtered = projects.filter(p => !p.archivedAt && `${p.name} ${p.path}`.toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="project-context" ref={ref} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close(); } }}>
     <button ref={trigger} className="project-context-trigger" aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={() => { setQuery(''); setOpen(value => !value); }} title={project?.path}><Folder size={16}/><span>{project?.name || t('ui.withoutProject')}</span><ChevronDown size={13}/></button>
     {open && <div className="project-picker" role="dialog" aria-label={t('ui.chooseProject')}>
-      <label className="project-picker-search"><Search size={16}/><input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder={t('ui.searchProjects')} aria-label={t('ui.searchProjects')}/></label>
-      <button className="picker-new" onClick={() => { close(); onCreate(); }}><FolderPlus size={18}/>{t('ui.newProject')}</button>
-      <div className="project-picker-list">{filtered.map(p => <button key={p.id} title={p.path} onClick={() => { close(); onSelect(p); }}><Folder size={18}/><span>{p.name}</span>{project?.id === p.id && <Check size={16}/>}</button>)}{!filtered.length && <p className="workspace-empty">{t('ui.noProjectsFound')}</p>}</div>
-      <button className="picker-unassigned" onClick={() => { close(); onSelect(null); }}><X size={17}/><span>{t('ui.workWithoutProject')}</span>{!project && <Check size={16}/>}</button>
+      <label className="project-search project-picker-search"><Search size={16} aria-hidden="true"/><input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder={t('ui.searchProjects')} aria-label={t('ui.searchProjects')}/></label>
+      <div className="project-picker-list">{filtered.map(p => <button key={p.id} title={p.path} aria-current={project?.id === p.id || undefined} onClick={() => { close(); onSelect(p); }}><Folder size={18}/><span>{p.name}</span>{project?.id === p.id && <Check size={16}/>}</button>)}{!filtered.length && <p className="workspace-empty" role="status">{t(query.trim()?'ui.noProjectsFound':'ui.noActiveProjects')}</p>}</div>
+      <div className="project-picker-actions">
+        <button className="picker-unassigned" aria-current={!project || undefined} onClick={() => { close(); onSelect(null); }}><X size={17}/><span>{t('ui.workWithoutProject')}</span>{!project && <Check size={16}/>}</button>
+        <button className="picker-new" onClick={() => { close(); onCreate(); }}><FolderPlus size={17}/>{t('ui.newProject')}</button>
+      </div>
     </div>}
   </div>;
 }

@@ -13,3 +13,35 @@
 .knowledge-slash-heading{display:flex;align-items:center;gap:9px;padding:14px 16px;border-bottom:1px solid var(--theme-border,#e5ebdd);color:var(--theme-text,#58784b)}.knowledge-slash-heading strong{font-size:12px;font-weight:550;flex:1}.knowledge-slash kbd{border:1px solid var(--theme-border,#dce5d3);border-radius:4px;background:var(--theme-surface-soft,#f2f6eb);padding:2px 5px;font:10px/1.4 inherit;color:var(--theme-secondary,#8a9a7b)}
 .knowledge-slash-list{max-height:min(330px,42vh);overflow:auto;padding:6px}.knowledge-slash-list>button{width:100%;display:flex;align-items:center;gap:11px;padding:10px;border-radius:7px;text-align:left;color:var(--theme-secondary,#6e885b)}.knowledge-slash-list>button[aria-selected=true]{background:var(--theme-surface-raised,#eaf1e1);color:var(--theme-text,#466b3a)}.knowledge-slash-list>button>span{flex:1;min-width:0}.knowledge-slash-list strong{display:block;font-size:12px;font-weight:550;line-height:1.5}.knowledge-slash-list small{display:block;font-size:10px;line-height:1.5;color:var(--theme-secondary,#869879);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}.knowledge-slash-list>p{font-size:12px;color:var(--theme-secondary,#839471);line-height:1.7;padding:14px}
 .knowledge-slash-footer{display:flex;align-items:center;gap:6px;padding:9px 14px;background:var(--theme-surface-soft,#f5f8f0);border-top:1px solid var(--theme-border,#e5ebdd);font-size:10px;color:var(--theme-secondary,#91a080)}.knowledge-slash-footer>span{flex:1}
+
+.knowledge-filters {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 4px;
+}
+.knowledge-filters button {
+  min-height: 34px;
+  padding: 5px 4px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.knowledge-filters button:hover { background: var(--theme-surface-raised,#eaf0e1); }
+.knowledge-filters button[aria-pressed="true"] {
+  border-color: var(--theme-nav-border);
+  background: var(--theme-nav-selected);
+}
+.knowledge-search:focus-within {
+  border-color: var(--theme-focus);
+  box-shadow: inset 0 0 0 1px var(--theme-focus);
+}
+.knowledge-dialog :is(button,input,textarea,select,summary):focus-visible {
+  outline: 2px solid var(--theme-focus);
+  outline-offset: -2px;
+}
+.knowledge-search input:focus-visible { outline: none; }
+.knowledge-list { min-height: 0; }
+.knowledge-empty { padding: 18px 8px; gap: 8px; }
+.knowledge-entry-heading { flex-wrap: wrap; }
+.knowledge-fields > label { min-width: 0; }

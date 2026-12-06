@@ -177,9 +177,9 @@ const handlers={
     try{await store.save();return publicState();}catch(error){store.state.onboardingVersion=previous;throw error;}
   },
   createProject:async({name,existing=false})=>{
+    if(!existing && (!name?.trim() || /[<>:"/\\|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(name)))throw new Error(t('errors.enterAValidWindowsFolderName'));
     const chosen=await dialog.showOpenDialog(win,{title:existing?t('errors.chooseProjectFolder'):t('errors.whereShouldTheProjectFolderBeCreated'),properties:['openDirectory','createDirectory']});
     if(chosen.canceled)return null;
-    if(!existing && (!name?.trim() || /[<>:"/\\|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(name)))throw new Error(t('errors.enterAValidWindowsFolderName'));
     const directory=existing?chosen.filePaths[0]:path.join(chosen.filePaths[0],name.trim());
     return store.addProject(directory,existing?undefined:name);
   },

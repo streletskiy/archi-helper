@@ -98,8 +98,17 @@ h1 { margin-top: 25px; font-size: clamp(44px, 4.75vw, 64px); line-height: 1.12; 
 .download-block .button .icon { width: 22px; height: 22px; margin-left: auto; }
 .release-meta { margin-top: 13px; color: var(--muted); font-size: 11px; letter-spacing: .25px; min-height: 16px; }
 .download-alternatives { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 12px; margin-top: 20px; }
-.download-alternatives > span { color: var(--muted); }
-.download-alternatives a { text-decoration-color: var(--muted); }
+.download-alternatives a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-decoration: none;
+}
+.download-alternatives a:hover { background: var(--soft); }
 .hero-art { border: 1px solid var(--art-border); background: var(--art-bg); }
 .drawing { position: relative; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; }
 .drawing-grid { position: absolute; width: 100%; height: 100%; inset: 0; }
@@ -185,20 +194,31 @@ details p { color: var(--muted); font-size: 13px; line-height: 1.85; padding: 0 
 }
 @media (max-width: 520px) {
   .wrap { width: calc(100% - 40px); }
-  .site-header { height: auto; min-height: 88px; flex-wrap: wrap; gap: 6px 12px; padding-block: 8px 14px; }
-  .brand { font-size: 21px; }
-  nav { gap: 12px; margin-left: auto; }
-  .theme-toggle { width: 32px; height: 32px; padding: 6px; }
+  .site-header { height: 68px; gap: 12px; }
+  .brand { font-size: 18px; white-space: nowrap; letter-spacing: -.7px; }
+  .brand img { width: 40px; height: 40px; }
+  nav { gap: 4px; white-space: nowrap; }
+  .theme-toggle { width: 40px; height: 40px; padding: 9px; }
+  nav a { display: inline-flex; align-items: center; min-height: 40px; padding-inline: 4px; }
   nav a:first-child { font-size: 11px; }
-  .github-link { font-size: 0; }
+  .github-link { font-size: 0; width: 36px; justify-content: center; }
   .github-link .icon { width: 17px; height: 17px; margin: 0; }
-  h1 { font-size: clamp(32px, 8.3vw, 43px); letter-spacing: -1.6px; margin-top: 21px; }
-  .highlight::after { height: 8px; bottom: 3px; }
+  .hero h1 { font-size: clamp(15px, 4.8vw, 26px); font-weight: 650; letter-spacing: -.04em; margin-top: 18px; }
+  .hero h1 br { display: none; }
+  .highlight::after { height: .3em; bottom: .1em; }
   .hero { padding-top: 40px; gap: 36px; }
   .intro { margin-top: 23px; font-size: 15px; line-height: 1.75; }
   .download-block { margin-top: 27px; }
   .download-block .button { width: 100%; }
-  .download-alternatives { gap: 10px; font-size: 11px; }
+  .download-alternatives { gap: 8px; font-size: 13px; margin-top: 12px; }
+  .download-alternatives a {
+    min-height: 44px;
+    border: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--muted);
+  }
+  .download-alternatives a:first-child { padding-left: 0; }
   .mascot { --sprite-size: 192px; }
   .mascot-halo { width: 180px; height: 180px; }
   .section-kicker { flex-direction: column; gap: 9px; }
@@ -210,12 +230,18 @@ details p { color: var(--muted); font-size: 13px; line-height: 1.85; padding: 0 
   h2 { font-size: 29px; letter-spacing: -1px; }
   .section-aside { font-size: 11px; }
   .faq-heading > a { margin-top: 18px; }
-  summary { font-size: 13px; padding-block: 20px; }
+  summary { font-size: 15px; padding-block: 18px; }
   .closing { padding: 27px 22px; }
   .closing h2 { font-size: 25px; line-height: 1.25; }
   .closing .button { width: 100%; padding-inline: 15px; font-size: 13px; }
   .site-footer { flex-direction: column; gap: 24px; padding-block: 30px; }
   .footer-links { flex-direction: row; gap: 24px; text-align: left; }
+}
+@media (max-width: 360px) {
+  .site-header { width: calc(100% - 24px); gap: 6px; }
+  .brand { font-size: 16px; }
+  .brand img { width: 32px; height: 32px; }
+  nav { gap: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

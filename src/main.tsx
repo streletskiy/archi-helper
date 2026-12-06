@@ -12,7 +12,7 @@ import { BookOpen } from 'lucide-react';
 import { Mascot } from './Mascot';
 import { MessageBubble } from './MessageBubble';
 import { Onboarding } from './Onboarding';
-import { AnimatedMessageContent } from './AnimatedMessageContent';
+import { MessageContent } from './MessageContent';
 import {activityLabel,visibleMessages} from './chat-presentation.mjs';
 import {useStream} from './useStream';
 import {VirtualMessages} from './VirtualMessages';
@@ -56,7 +56,7 @@ function App(){
   const [cursor,setCursor]=useState(0),[slashDismissed,setSlashDismissed]=useState(false),[activeKnowledgeOption,setActiveKnowledgeOption]=useState<string|undefined>();
   const slashPicker=useRef<KnowledgeSlashHandle>(null);
   const [draft,setDraft]=useState(''),[mode,setMode]=useState('full'),[busy,setBusy]=useState(false),[approval,setApproval]=useState<any>(null);
-  const {stream,appendStream,removeStream,resetStreams,animatedIds,markAnimated}=useStream();
+  const {stream,appendStream,removeStream,resetStreams}=useStream();
   const messageGroups=useMemo(()=>groupMessages(visibleMessages(session?.messages||[],state?.showToolDetails)),[session?.messages,state?.showToolDetails,language]);
   const streamed=Object.entries(stream).filter(([,text])=>text.length>0),streamKey=Object.keys(stream).join('\0');
   const messageIds=useMemo(()=>[...messageGroups.map(group=>group.id),...Object.keys(stream)],[messageGroups,streamKey]);
@@ -73,6 +73,12 @@ function App(){
   const sending=useRef(false),retryRequest=useRef<{key:string;id:string}|null>(null);
   const updateBlocking=!state||state.updateOnly===true||(!update?.deferred&&['checking','downloading','ready','countdown','installing','error'].includes(update?.status));
   const [modal,setModal]=useState(''),[notice,setNotice]=useState<{text:string;tone:'success'|'error'}|null>(null),[working,setWorking]=useState(''),[attachments,setAttachments]=useState<string[]>([]);
+  const dialogRef=useRef<HTMLElement>(null),workspaceRef=useRef<HTMLDivElement>(null);
+  const isSettings=['preferences','providers','archicad','about'].includes(modal);
+  const dialogOpen=!!modal&&modal!=='knowledge'&&!updateBlocking;
+  const dialogView=isSettings?'settings':modal;
+  const [projectError,setProjectError]=useState(''),[projectFocus,setProjectFocus]=useState<'search'|'name'>('search');
+  const [toolError,setToolError]=useState('');
   const [projectName,setProjectName]=useState(''),[search,setSearch]=useState(''),[toolSearch,setToolSearch]=useState(''),[tools,setTools]=useState<Tool[]>([]),[selectedTool,setSelectedTool]=useState<Tool|null>(null),[toolArgs,setToolArgs]=useState('{}');
   const [archivedSessions,setArchivedSessions]=useState(false),[projectArchive,setProjectArchive]=useState(false),[projectSearch,setProjectSearch]=useState(''),[projectIntent,setProjectIntent]=useState<'browse'|'draft'>('browse');
   const [renamingProject,setRenamingProject]=useState<Project|null>(null),[deletion,setDeletion]=useState<{kind:'project'|'session';id:string;name:string;count?:number;projectId?:string}|null>(null),[navigating,setNavigating]=useState(false);
@@ -104,10 +110,10 @@ function App(){
   useEffect(()=>{
     if(onboarding&&(modal||busy||approval||providerPrompt||updateBlocking))finishOnboarding();
   },[onboarding,modal,busy,approval,providerPrompt,updateBlocking,finishOnboarding]);
-  const copyMessage=async(text:string)=>{
+  const copyMessage=useCallback(async(text:string)=>{
     try{await navigator.clipboard.writeText(text);return true;}
     catch{notify(t('ui.couldNotCopyMessage'),'error');return false;}
-  };
+  },[notify]);
   useEffect(()=>{
     if(notice?.tone!=='success'||updateBlocking)return;
     const timer=setTimeout(()=>setNotice(null),4000);
@@ -148,7 +154,6 @@ function App(){
       if(e.type==='queue')setSession(s=>s?{...s,pendingMessages:e.pendingMessages,queuePaused:e.queuePaused}:s);
       if(e.type==='stream-reset')removeStream(e.id);
       if(e.type==='message'){
-        if(e.message.role==='assistant')markAnimated(e.message.id);
         setSession(s=>s?{...s,messages:[...s.messages.filter(m=>m.id!==e.message.id),e.message]}:s);
         removeStream(e.message.id);
       }
@@ -225,7 +230,10 @@ function App(){
       projectRef.current=p;setProject(p);setSelectedKnowledge(items=>items.filter(item=>!item.id.startsWith('user:projects/')));setSearch('');setArchivedSessions(false);await refreshSessions(p);textInput.current?.focus();
     }finally{navigation.current=false;setNavigating(false);}
   });
-  const openProjects=(intent:'browse'|'draft'='browse')=>{setProjectIntent(intent);setProjectArchive(false);setProjectSearch('');setProjectName('');setModal('projects');};
+  const openProjects=(intent:'browse'|'draft'='browse',focus:'search'|'name'='search')=>{
+    setProjectIntent(intent);setProjectFocus(focus);setProjectArchive(false);
+    setProjectSearch('');setProjectName('');setProjectError('');setModal('projects');
+  };
   const send=(delivery:'queue'|'steer'='queue')=>guard(async()=>{
     if(readOnly||navigating||(!draft.trim()&&!attachments.length)||sending.current||choosing||!state?.providerId||!state?.model)return;
     sending.current=true;setSubmitting(true);
@@ -248,26 +256,47 @@ function App(){
   });
   useEffect(()=>{
     const handler=(event:KeyboardEvent)=>{
-      if(updateBlocking)return;
-      if(event.ctrlKey && event.key.toLowerCase()==='n'){event.preventDefault();if(!workspaceLocked)newSession();}
+      if(updateBlocking||event.defaultPrevented)return;
+      if(event.ctrlKey && event.key.toLowerCase()==='n'){event.preventDefault();if(!workspaceLocked&&!modal)newSession();}
       if(event.key==='Escape'&&!working&&modal!=='knowledge')setModal('');
     };
     window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);
   },[project,workspaceLocked,updateBlocking,working,modal]);
-  useEffect(()=>{
-    if(!modal||modal==='knowledge')return;
+  useLayoutEffect(()=>{
+    if(!dialogOpen)return;
     const previous=document.activeElement as HTMLElement|null;
-    const dialog=document.querySelector<HTMLElement>('[role="dialog"]');
-    const focusable=()=>Array.from(dialog?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), summary')||[]).filter(x=>x.getClientRects().length>0);
-    const frame=requestAnimationFrame(()=>(dialog?.querySelector<HTMLElement>('.delete-confirm .secondary, input:not(:disabled), textarea:not(:disabled)')||focusable()[0])?.focus());
-    const trap=(e:KeyboardEvent)=>{if(e.key!=='Tab')return;const items=focusable(),first=items[0],last=items[items.length-1];if(!first)return;if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}};
-    document.addEventListener('keydown',trap);return()=>{cancelAnimationFrame(frame);document.removeEventListener('keydown',trap);previous?.focus();};
-  },[modal]);
+    const workspace=workspaceRef.current;
+    if(workspace)workspace.inert=true;
+    return()=>{
+      if(workspace)workspace.inert=false;
+      requestAnimationFrame(()=>{
+        if(previous?.isConnected&&document.activeElement===document.body)previous.focus({preventScroll:true});
+      });
+    };
+  },[dialogOpen]);
+  useLayoutEffect(()=>{
+    if(!dialogOpen)return;
+    const dialog=dialogRef.current;
+    const selector=dialogView==='projects'&&projectFocus==='name'?'#project-name':'[data-dialog-focus]';
+    const target=dialog?.querySelector<HTMLElement>(selector)||dialog?.querySelector<HTMLElement>('.modal-header button');
+    target?.focus({preventScroll:dialogView!=='projects'||projectFocus!=='name'});
+  },[dialogOpen,dialogView,projectFocus]);
+  const trapDialogFocus=(event:React.KeyboardEvent<HTMLElement>)=>{
+    if(event.key!=='Tab'||event.defaultPrevented)return;
+    const items=Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button, input, textarea, select, summary, a[href]'))
+      .filter(item=>!item.matches(':disabled,[tabindex="-1"]')&&item.getClientRects().length>0);
+    const first=items[0],last=items.at(-1),active=document.activeElement;
+    if(!first||!last)return;
+    if(event.shiftKey&&active===first){event.preventDefault();last.focus();}
+    else if(!event.shiftKey&&active===last){event.preventDefault();first.focus();}
+  };
   useEffect(()=>{api('updateIdle',{idle:!busy&&!draft.trim()&&!attachments.length&&!session?.pendingMessages?.length&&(!modal||updateBlocking)&&!approval}).catch(()=>{});},[busy,draft,attachments.length,session?.pendingMessages?.length,modal,approval,updateBlocking]);
   const connect=()=>guard(async()=>{await api('connect');await refresh();},t('ui.connecting'));
-  const openTools=()=>guard(async()=>{setTools(await api('tools'));setModal('tools');});
+  const openTools=()=>guard(async()=>{
+    setTools(await api('tools'));setToolSearch('');setSelectedTool(null);setToolError('');setModal('tools');
+  });
   const chooseTool=(t:Tool)=>{
-    setSelectedTool(t);const args:Record<string,unknown>={};
+    setSelectedTool(t);setToolError('');const args:Record<string,unknown>={};
     for(const k of t.inputSchema.required||[]) {const prop=t.inputSchema.properties?.[k];args[k]=prop?.enum?.[0]??(prop?.type==='array'?[]:prop?.type==='object'?{}:prop?.type==='number'||prop?.type==='integer'?0:prop?.type==='boolean'?false:'');}
     setToolArgs(JSON.stringify(args,null,2));
   };
@@ -308,7 +337,10 @@ function App(){
     setDeletion(null);setModal('');notify(t('ui.deleted'));
   },t('ui.deleting'));
   const createProject=(existing=false)=>guard(async()=>{
-    const p=await api('createProject',{existing,name:projectName.trim()});
+    setProjectError('');
+    let p:Project|null;
+    try {p=await api('createProject',{existing,name:existing?'':projectName.trim()});}
+    catch(error){setProjectError((error as Error).message);return;}
     if(!p)return;
     await refresh();
     if(projectIntent==='draft')await chooseDraftProject(p);else await openProject(p);
@@ -324,7 +356,6 @@ function App(){
   const editorDefinition=providerDefinitions.find(d=>d.id===providerForm.definitionId);
   const reasoning=reasoningProfile(selectedProvider,state?.model||'');
   const effort=selectedEffort(reasoning.efforts,state?.reasoningEffort||'xhigh');
-  const isSettings=['preferences','providers','archicad','about'].includes(modal);
   const editProvider=(p?:Provider)=>{
     setProviderForm(p?providerToForm(p):emptyProvider());setManualModel('');
     requestAnimationFrame(()=>{providerEditor.current?.scrollIntoView({block:'nearest',behavior:'smooth'});providerEditor.current?.querySelector('input')?.focus({preventScroll:true});});
@@ -333,11 +364,22 @@ function App(){
     document.querySelector('.settings-content')?.scrollTo(0,0);
     if(modal==='providers'&&!providerForm.id&&!providerForm.baseURL&&selectedProvider&&!selectedProvider.cli)setProviderForm(providerToForm(selectedProvider));
   },[modal]);
-  const filteredTools=tools.filter(t=>`${t.name} ${t.description}`.toLowerCase().includes(toolSearch.toLowerCase()));
+  const filteredTools=tools.filter(t=>`${t.name} ${t.description}`.toLowerCase().includes(toolSearch.trim().toLowerCase()));
+  const currentTool=filteredTools.find(tool=>tool.key===selectedTool?.key);
+  const runTool=()=>{
+    if(!currentTool||!session||busy||readOnly)return;
+    let args:unknown;
+    try {args=JSON.parse(toolArgs);}
+    catch {setToolError(t('ui.invalidToolJson'));return;}
+    setModal('');
+    void guard(()=>api('directTool',{projectId,sessionId:session.id,key:currentTool.key,args,mode}));
+  };
   const hasMessages=!!messageIds.length||!!approval;
   const sidebarProjects:(Project|null)[]=[...(state?.projects.filter(p=>archivedSessions||!p.archivedAt)||[]),null];
   const archiveCount=sessionGroups.reduce((count,g)=>count+g.sessions.filter(s=>s.archivedAt).length,0)+(state?.projects.filter(p=>p.archivedAt).length||0);
-  const visibleProjects=state?.projects.filter(p=>!!p.archivedAt===projectArchive&&`${p.name} ${p.path}`.toLowerCase().includes(projectSearch.toLowerCase()))||[];
+  const projectQuery=projectSearch.trim().toLowerCase();
+  const visibleProjects=state?.projects.filter(p=>!!p.archivedAt===projectArchive&&`${p.name} ${p.path}`.toLowerCase().includes(projectQuery))||[];
+  const permissionLabel=t(mode==='full'?'ui.fullAccess':mode==='read'?'ui.readOnly':'ui.askForApproval');
   const connected=state?.connection?.connected;
   const maxState=state?.maxConnection;
   const maxReady=maxState?.instances.filter(item=>item.ready)||[];
@@ -353,11 +395,11 @@ function App(){
   if(updateBlocking)return <UpdateNotice update={update||{status:'checking'}} updateOnly={state?.updateOnly===true} onLater={()=>guard(async()=>setUpdate(await api('deferUpdate')))} onRetry={()=>guard(async()=>setUpdate(await api('checkUpdates')))} onRestart={()=>guard(async()=>setUpdate(await api('restartUpdate')))}/>;
   return <div className="app">
     <div className="titlebar"><div className="titlebar-brand"><img src="./helmet.png" alt="" width="32"/>Archi Helper</div><div className="titlebar-actions"><label className="language-switch" title={t('ui.language')}><Languages size={15}/><select aria-label={t('ui.language')} value={language} disabled={!state||busy||choosing} onChange={e=>{const language=e.target.value;guard(async()=>{setChoosing(true);try{const s=await api('settings',{language});setLanguage(s.language);setState(s);}finally{setChoosing(false);}});}}><option value="ru">RU</option><option value="en">EN</option></select></label><ThemeControl value={state?.theme||'system'} disabled={!state} onChange={theme=>guard(async()=>{const next=await api('theme',{theme});setState(current=>current?{...current,theme:next.theme}:current);})}/><div className="window-controls"><IconButton title={t('ui.minimize')} onClick={()=>api('window',{action:'minimize'})}><Minus size={14}/></IconButton><IconButton title={t('ui.maximize')} onClick={()=>api('window',{action:'maximize'})}><Square size={11}/></IconButton><IconButton title={t('ui.close')} onClick={()=>api('window',{action:'close'})}><X size={15}/></IconButton></div></div></div>
-    <div className="workspace">
+    <div className="workspace" ref={workspaceRef}>
       <aside className="sidebar">
         <button className="new-chat" aria-label={t('ui.createANewSession')} title="Ctrl + N" onClick={()=>newSession()} disabled={workspaceLocked}><Plus size={17}/>{t('ui.newSession')}</button>
         <div className="sidebar-search"><Search size={14}/><input aria-label={t('ui.searchProjectsAndSessions')} placeholder={t('ui.search')} value={search} onChange={e=>setSearch(e.target.value)}/></div>
-        <div className="session-list-heading"><button className="manage-projects" disabled={workspaceLocked} onClick={()=>openProjects()}>{t(archivedSessions?'ui.archive':'ui.yourProjects')}<ChevronDown size={12}/></button><div><button title={t('ui.newProject')} aria-label={t('ui.newProject')} disabled={workspaceLocked} onClick={()=>openProjects()}><Plus size={15}/></button><button className={archivedSessions?'active':''} title={t(archivedSessions?'ui.showActiveSessions':'ui.showArchive')} aria-label={t(archivedSessions?'ui.showActiveSessions':'ui.showArchive')} aria-pressed={archivedSessions} onClick={()=>{setArchivedSessions(value=>!value);setSearch('');}}><Archive size={15}/>{archiveCount||''}</button></div></div>
+        <div className="session-list-heading"><button className="manage-projects" disabled={workspaceLocked} onClick={()=>openProjects()}>{t(archivedSessions?'ui.archive':'ui.yourProjects')}<ChevronDown size={12}/></button><div><button title={t('ui.newProject')} aria-label={t('ui.newProject')} disabled={workspaceLocked} onClick={()=>openProjects('browse','name')}><Plus size={15}/></button><button className={archivedSessions?'active':''} title={t(archivedSessions?'ui.showActiveSessions':'ui.showArchive')} aria-label={t(archivedSessions?'ui.showActiveSessions':'ui.showArchive')} aria-pressed={archivedSessions} onClick={()=>{setArchivedSessions(value=>!value);setSearch('');}}><Archive size={15}/>{archiveCount||''}</button></div></div>
         <div className="session-list grouped-session-list">
           {sidebarProjects.map(p=>{
             const id=p?.id||INBOX_ID,group=sessionGroups.find(g=>g.projectId===id),query=search.trim().toLowerCase(),name=p?.name||t('ui.withoutProject');
@@ -403,7 +445,16 @@ function App(){
               {suggestions().map(s=><button key={s.id} data-preset={s.id} title={s.description} onClick={()=>{setDraft(s.prompt);textInput.current?.focus();}}><Layers size={16}/><span>{s.title}</span></button>)}
             </div>
           </div>:<div className="messages">
-            <VirtualMessages key={`${projectId}:${session?.id}`} ids={messageIds} scrollRef={conversation} followLatest={followLatest} render={index=>{const group=messageGroups[index];if(group){const m=group.messages[0];return group.tools?<ToolGroup key={group.id} messages={group.messages} reveal={reveal}/>:<MessageBubble key={m.id} role={m.role} text={m.text} at={m.at} onCopy={copyMessage}><AnimatedMessageContent text={m.text} animate={m.role==='assistant'&&animatedIds.current.has(m.id)} onRevealed={()=>animatedIds.current.delete(m.id)} projectId={projectId} sessionId={session?.id} onLink={openMessageLink}/>{m.usageAction&&<button className="primary" onClick={()=>guard(()=>api('external',{url:m.usageAction}))}>{t('ui.manageUsage')}<ExternalLink size={14}/></button>}</MessageBubble>;}const [id,text]=streamed[index-messageGroups.length];return <MessageBubble key={id} role="assistant" text={text} streaming onCopy={copyMessage}><AnimatedMessageContent text={text} animate projectId={projectId} sessionId={session?.id} onLink={openMessageLink}/></MessageBubble>;}}/>
+            <VirtualMessages key={`${projectId}:${session?.id}`} ids={messageIds} scrollRef={conversation} followLatest={followLatest} render={index=>{
+              const group=messageGroups[index];
+              if(group?.tools)return <ToolGroup key={group.id} messages={group.messages} reveal={reveal}/>;
+              const message=group?.messages[0];
+              const [id,text]=message?[message.id,message.text]:streamed[index-messageGroups.length];
+              return <MessageBubble key={id} role={message?.role||'assistant'} text={text} at={message?.at} streaming={!message} onCopy={copyMessage}>
+                <MessageContent text={text} streaming={!message} projectId={projectId} sessionId={session?.id} onLink={openMessageLink} onCopyCode={copyMessage}/>
+                {message?.usageAction&&<button className="primary" onClick={()=>guard(()=>api('external',{url:message.usageAction}))}>{t('ui.manageUsage')}<ExternalLink size={14}/></button>}
+              </MessageBubble>;
+            }}/>
             {busy&&state?.activeSession===session?.id&&!Object.keys(stream).length&&<div className="working-indicator" role="status"><Mascot size={32} working/><span>{activityLabel(session?.messages||[],!!approval)}</span></div>}
             {approval&&<div className="approval-card"><div className="approval-title"><ShieldCheck size={21}/><div><strong>{approval.kind==='python'?t('ui.runProcessing'):t('ui.confirmAction')}</strong><p>{approval.description}</p></div></div><details className="approval-details" open={approval.kind==='python'}><summary>{approval.kind==='python'?t('ui.codeToRun'):t('ui.viewExactParameters')}</summary><pre>{pretty(approval.args)}</pre></details>{approval.kind==='python'&&<p className="muted">{t('ui.theScriptRunsLocallyWithYourPermissions')}</p>}<div className="approval-actions"><button className="secondary" onClick={()=>guard(()=>api('approve',{id:approval.id,allowed:false}))}>{t('ui.cancel')}</button><button className="primary" onClick={()=>guard(()=>api('approve',{id:approval.id,allowed:true}))}><Check size={15}/>{t('ui.run')}</button></div></div>}
           </div>}
@@ -428,33 +479,57 @@ function App(){
           <div data-tour="prompt" className={`composer ${busy?'is-busy':''}`}>{slash&&<KnowledgeSlash ref={slashPicker} projectId={projectId} query={slash.query} selected={selectedKnowledge} onSelect={attachSlash} onDismiss={()=>setSlashDismissed(true)} onActive={setActiveKnowledgeOption}/>}<textarea onPaste={pasteAttachments} ref={textInput} aria-label={t('ui.taskForArchiHelper')} aria-haspopup="listbox" aria-controls={slash?'knowledge-suggestions':undefined} aria-activedescendant={activeKnowledgeOption} onSelect={event=>setCursor(event.currentTarget.selectionStart)} onBlur={()=>setSlashDismissed(true)} placeholder={t(readOnly?'ui.archivedComposerHint':busy?'ui.describeFollowUp':'ui.describeYourTask')} value={draft} onChange={e=>{setDraft(e.target.value);setCursor(e.target.selectionStart);setSlashDismissed(false);}} disabled={readOnly||navigating} onKeyDown={e=>{if(slash&&slashPicker.current?.keyDown(e)){e.preventDefault();e.stopPropagation();return;}if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send((e.ctrlKey||e.metaKey)&&busy&&state?.canSteer?'steer':'queue');}}}/>
             {busy&&<div className="composer-follow-up"><span>{t(state?.canSteer?'ui.queueHint':'ui.queueHintNoSteering')}</span>{state?.canSteer&&<button disabled={submitting||(!draft.trim()&&!attachments.length)||choosing} onClick={()=>send('steer')}><ArrowUpRight size={13}/>{t('ui.steerTask')}</button>}</div>}
 
-            <div className="composer-toolbar"><div className="composer-options"><IconButton title={t('ui.attachAPdfImageOrFile')} disabled={readOnly||workspaceLocked} onClick={()=>importAttachments('dialog')}><Paperclip size={19}/></IconButton><span data-tour="permissions" className={`permission-control ${mode==='full'?'full-access':''}`} title={`${t('ui.workMode')}: ${mode==='full'?t('ui.fullAccess'):mode==='read'?t('ui.readOnly'):t('ui.askForApproval')}${mode==='full'?' · '+t('ui.commandsFilesAndPythonWithoutConfirmation'):''}`}>{mode==='full'?<ShieldAlert size={16}/>:mode==='read'?<Eye size={16}/>:<ShieldCheck size={16}/>}<select aria-label={t('ui.workMode')} value={mode} disabled={busy} onChange={e=>{const next=e.target.value;guard(async()=>{const s=await api('settings',{permissionMode:next});setState(s);setMode(next);});}}><option value="review">{t('ui.askForApproval')}</option><option value="full">{t('ui.fullAccess')}</option><option value="read">{t('ui.readOnly')}</option></select></span></div><div className="composer-ai" data-tour="model"><select className="provider-select" title={selectedProvider?.name||t('ui.provider')} aria-label={t('ui.provider')} value={state?.providerId||''} disabled={busy||choosing||!state?.providers.length} onChange={e=>chooseSettings({providerId:e.target.value})}><option value="" disabled>{t('ui.connectAi')}</option>{state?.providers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><ModelSelect models={selectedProvider?.models} value={state?.model||''} disabled={busy||choosing||!selectedProvider} onChange={model=>chooseSettings({model})} onFocus={()=>{if(selectedDefinition?.accountCatalog&&selectedProvider&&Date.now()-(selectedProvider.catalogUpdatedAt||0)>60000&&!busy&&!choosing)guard(()=>syncModels(selectedProvider.id));}}/><IconButton title={t('ui.providerSettings')} onClick={()=>setModal('providers')}><Settings size={15}/></IconButton></div><div className="composer-reasoning" title={`${t('ui.reasoningLevel')}: ${effort?effortLabel(effort):t('ui.reasoningDefault')} · ${reasoning.toolRestricted?t('ui.reasoningToolsRestricted'):reasoning.efforts.length?t('ui.reasoningHint'):t('ui.reasoningUnavailable')}`}><Brain size={15}/><span className="effort-value" aria-hidden="true">{effort?effort.charAt(0).toUpperCase()+effort.slice(1):'—'}</span><select aria-label={t('ui.reasoningLevel')} value={effort} disabled={busy||choosing||!reasoning.efforts.length} onChange={e=>chooseSettings({reasoningEffort:e.target.value})}>{reasoning.efforts.length?reasoning.efforts.map(value=><option key={value} value={value}>{effortLabel(value)}</option>):<option value="">{t('ui.reasoningDefault')}</option>}</select></div>
+            <div className="composer-toolbar"><div className="composer-options"><IconButton title={t('ui.attachAPdfImageOrFile')} disabled={readOnly||workspaceLocked} onClick={()=>importAttachments('dialog')}><Paperclip size={19}/></IconButton><span data-tour="permissions" className={`permission-control ${mode==='full'?'full-access':''}`} title={`${t('ui.workMode')}: ${permissionLabel}${mode==='full'?' · '+t('ui.commandsFilesAndPythonWithoutConfirmation'):''}`}>{mode==='full'?<ShieldAlert size={16}/>:mode==='read'?<Eye size={16}/>:<ShieldCheck size={16}/>}<span className="permission-value" aria-hidden="true">{permissionLabel}</span><select aria-label={t('ui.workMode')} value={mode} disabled={busy} onChange={e=>{const next=e.target.value;guard(async()=>{const s=await api('settings',{permissionMode:next});setState(s);setMode(next);});}}><option value="review">{t('ui.askForApproval')}</option><option value="full">{t('ui.fullAccess')}</option><option value="read">{t('ui.readOnly')}</option></select></span></div><div className="composer-ai" data-tour="model"><select className="provider-select" title={selectedProvider?.name||t('ui.provider')} aria-label={t('ui.provider')} value={state?.providerId||''} disabled={busy||choosing||!state?.providers.length} onChange={e=>chooseSettings({providerId:e.target.value})}><option value="" disabled>{t('ui.connectAi')}</option>{state?.providers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><ModelSelect models={selectedProvider?.models} value={state?.model||''} disabled={busy||choosing||!selectedProvider} onChange={model=>chooseSettings({model})} onFocus={()=>{if(selectedDefinition?.accountCatalog&&selectedProvider&&Date.now()-(selectedProvider.catalogUpdatedAt||0)>60000&&!busy&&!choosing)guard(()=>syncModels(selectedProvider.id));}}/><IconButton title={t('ui.providerSettings')} onClick={()=>setModal('providers')}><Settings size={15}/></IconButton></div><div className="composer-reasoning" title={`${t('ui.reasoningLevel')}: ${effort?effortLabel(effort):t('ui.reasoningDefault')} · ${reasoning.toolRestricted?t('ui.reasoningToolsRestricted'):reasoning.efforts.length?t('ui.reasoningHint'):t('ui.reasoningUnavailable')}`}><Brain size={15}/><span className="effort-value" aria-hidden="true">{effort?effort.charAt(0).toUpperCase()+effort.slice(1):'—'}</span><select aria-label={t('ui.reasoningLevel')} value={effort} disabled={busy||choosing||!reasoning.efforts.length} onChange={e=>chooseSettings({reasoningEffort:e.target.value})}>{reasoning.efforts.length?reasoning.efforts.map(value=><option key={value} value={value}>{effortLabel(value)}</option>):<option value="">{t('ui.reasoningDefault')}</option>}</select></div>
             <div className="composer-actions">{busy&&<button className="send-button stop" title={t('ui.stop')} aria-label={t('ui.stop')} onClick={()=>guard(()=>api('stop',{projectId,sessionId:session?.id}))}><Square size={14} fill="currentColor"/></button>}<button className="send-button" title={t(busy||session?.pendingMessages?.length?'ui.addToQueue':'ui.sendTask')} aria-label={t(busy||session?.pendingMessages?.length?'ui.addToQueue':'ui.sendTask')} onClick={()=>send()} disabled={(!draft.trim()&&!attachments.length)||readOnly||navigating||!state?.providerId||!state?.model||choosing||submitting}><ArrowUp size={20}/></button></div></div>
           </div>
-          <div className="composer-project-bar" data-tour="project">{!hasMessages&&!readOnly?<ProjectPicker projects={state?.projects||[]} project={project} disabled={workspaceLocked} onSelect={chooseDraftProject} onCreate={()=>openProjects('draft')}/>:<button className="project-context-trigger" disabled={workspaceLocked} onClick={()=>openProjects()} title={project?.path}><Folder size={16}/><span>{project?.name||t('ui.withoutProject')}</span><ChevronDown size={13}/></button>}<span className="composer-project-hint">{t('knowledge.slashComposerHint')}</span></div>
+          <div className="composer-project-bar" data-tour="project">{!hasMessages&&!readOnly?<ProjectPicker projects={state?.projects||[]} project={project} disabled={workspaceLocked} onSelect={chooseDraftProject} onCreate={()=>openProjects('draft','name')}/>:<button className="project-context-trigger" disabled={workspaceLocked} onClick={()=>openProjects()} title={project?.path}><Folder size={16}/><span>{project?.name||t('ui.withoutProject')}</span><ChevronDown size={13}/></button>}<span className="composer-project-hint">{t('knowledge.slashComposerHint')}</span></div>
         </div>
       </main>
     </div>
     {providerPrompt&&<ProviderPrompt key={providerPrompt.id} prompt={providerPrompt}/>}
     {notice&&<div className={`toast ${notice.tone}`} role={notice.tone==='error'?'alert':'status'} aria-atomic="true">{notice.tone==='error'?<CircleAlert size={17}/>:<Check size={17}/>}<span>{notice.text}</span><IconButton title={t('ui.dismissMessage')} onClick={()=>setNotice(null)}><X size={15}/></IconButton></div>}
     {modal==='knowledge'&&<KnowledgeLibrary projectId={projectId} projectName={project?.name||t('ui.withoutProject')} selected={selectedKnowledge} onSelected={setSelectedKnowledge} onClose={()=>setModal('')}/>}
-    {modal&&modal!=='knowledge'&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!working)setModal('');}}><section className={`modal ${modal==='tools'?'wide':isSettings?'settings-modal':''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div className="modal-header"><div><h2 id="dialog-title">{modal==='projects'?t('ui.yourProjects'):modal==='tools'?t('ui.archicadTools'):modal==='rename'?t('ui.sessionTitle'):modal==='renameProject'?t('ui.renameProject'):modal==='delete'?t('ui.confirmDeletion'):t('ui.settings')}</h2></div><IconButton title={t('ui.closeDialog')} disabled={!!working} onClick={()=>setModal('')}><X size={19}/></IconButton></div>
+    {dialogOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!working)setModal('');}}><section ref={dialogRef} onKeyDown={trapDialogFocus} className={`modal ${modal==='projects'?'projects-modal':modal==='tools'?'wide':isSettings?'settings-modal':''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div className="modal-header"><div><h2 id="dialog-title">{modal==='projects'?t('ui.yourProjects'):modal==='tools'?t('ui.archicadTools'):modal==='rename'?t('ui.sessionTitle'):modal==='renameProject'?t('ui.renameProject'):modal==='delete'?t('ui.confirmDeletion'):t('ui.settings')}</h2></div><IconButton title={t('ui.closeDialog')} disabled={!!working} onClick={()=>setModal('')}><X size={19}/></IconButton></div>
       {modal==='projects'&&<div className="modal-body projects-body">
-        <div className="project-manager-top"><div className="workspace-tabs"><button aria-pressed={!projectArchive} onClick={()=>setProjectArchive(false)}>{t('ui.activeProjects')}</button><button aria-pressed={projectArchive} onClick={()=>setProjectArchive(true)}><Archive size={14}/>{t('ui.archive')}</button></div><label className="project-manager-search"><Search size={15}/><input aria-label={t('ui.searchProjects')} placeholder={t('ui.searchProjects')} value={projectSearch} onChange={e=>setProjectSearch(e.target.value)}/></label></div>
-        {!projectArchive&&<button className="unassigned-project" disabled={workspaceLocked} onClick={()=>guard(async()=>{if(projectIntent==='draft')await chooseDraftProject(null);else await openProject(null);setModal('');})}><MessageSquare size={18}/><span>{t('ui.withoutProject')}</span>{!project&&<Check size={16}/>}</button>}
-        <div className="project-manager-list">{visibleProjects.map(p=><div className="project-manager-row" key={p.id}><button className="project-open" disabled={workspaceLocked} title={p.path} onClick={()=>guard(async()=>{if(projectIntent==='draft'&&!p.archivedAt)await chooseDraftProject(p);else await openProject(p);setModal('');})}>{p.archivedAt?<Archive size={21}/>:<Folder size={21}/>}<span><strong>{p.name}</strong><small>{p.path}</small></span>{project?.id===p.id&&<Check size={16}/>}</button><ActionMenu label={t('ui.projectActions',{name:p.name})} disabled={workspaceLocked} actions={[
+        <div className="project-manager-top">
+          <div className="workspace-tabs" role="group" aria-label={t('ui.yourProjects')}>
+            <button type="button" aria-pressed={!projectArchive} onClick={()=>setProjectArchive(false)}><Folder size={16}/>{t('ui.activeProjects')}</button>
+            <button type="button" aria-pressed={projectArchive} onClick={()=>setProjectArchive(true)}><Archive size={16}/>{t('ui.archive')}</button>
+          </div>
+          <label className="project-search project-manager-search"><Search size={17} aria-hidden="true"/><input data-dialog-focus spellCheck={false} aria-label={t('ui.searchProjects')} placeholder={t('ui.searchProjects')} value={projectSearch} onChange={e=>setProjectSearch(e.target.value)}/></label>
+        </div>
+        <div className="project-manager-list">
+          {!projectArchive&&<button className="unassigned-project" aria-current={!project||undefined} disabled={workspaceLocked} onClick={()=>guard(async()=>{if(projectIntent==='draft')await chooseDraftProject(null);else await openProject(null);setModal('');})}><MessageSquare size={19}/><span>{t('ui.withoutProject')}</span>{!project&&<Check size={16}/>}</button>}
+          {visibleProjects.map(p=><div className="project-manager-row" key={p.id}><button className="project-open" aria-current={project?.id===p.id||undefined} disabled={workspaceLocked} title={p.path} onClick={()=>guard(async()=>{if(projectIntent==='draft'&&!p.archivedAt)await chooseDraftProject(p);else await openProject(p);setModal('');})}>{p.archivedAt?<Archive size={19}/>:<Folder size={19}/>}<span><strong>{p.name}</strong><small>{p.path}</small></span>{project?.id===p.id&&<Check size={16}/>}</button><ActionMenu label={t('ui.projectActions',{name:p.name})} disabled={workspaceLocked} actions={[
           {label:t('ui.renameProject'),icon:<Pencil size={15}/>,onClick:()=>{setRenamingProject(p);setModal('renameProject');}},
           {label:t(p.archivedAt?'ui.restoreProject':'ui.archiveProject'),icon:p.archivedAt?<ArchiveRestore size={15}/>:<Archive size={15}/>,onClick:()=>archiveProject(p)},
           {label:t('ui.deleteProject'),icon:<Trash2 size={15}/>,danger:true,onClick:()=>requestProjectDeletion(p)}
-        ]}/></div>)}{!visibleProjects.length&&<p className="workspace-empty">{t(projectArchive?'ui.archiveEmpty':'ui.noProjectsFound')}</p>}</div>
-        {!projectArchive&&<div className="project-create-form"><label>{t('ui.newProject')}<input maxLength={100} value={projectName} onChange={e=>setProjectName(e.target.value)} placeholder={t('ui.projectName')} onKeyDown={e=>{if(e.key==='Enter'&&projectName.trim()&&!workspaceLocked)createProject();}}/></label><p className="muted">{t('ui.projectFolderHint')}</p><div className="form-actions"><button className="secondary" disabled={workspaceLocked} onClick={()=>createProject(true)}><FolderOpen size={16}/>{t('ui.openFolder')}</button><button className="primary" disabled={workspaceLocked||!projectName.trim()} onClick={()=>createProject()}><Plus size={16}/>{t('ui.createProject')}</button></div></div>}
+          ]}/></div>)}
+          {!visibleProjects.length&&<p className="workspace-empty project-list-empty" role="status">{t(projectQuery?'ui.noProjectsFound':projectArchive?'ui.archiveEmpty':'ui.noActiveProjects')}</p>}
+        </div>
+        {!projectArchive&&<div className="project-create-panel">
+          <form className="project-create-form" onSubmit={event=>{event.preventDefault();if(!workspaceLocked&&projectName.trim())void createProject();}}>
+            <h3>{t('ui.newProject')}</h3>
+            <p id="project-folder-hint">{t('ui.projectFolderHint')}</p>
+            <div className="project-create-controls">
+              <input id="project-name" aria-label={t('ui.projectName')} aria-describedby="project-folder-hint" placeholder={t('ui.projectName')} maxLength={100} value={projectName} onChange={e=>{setProjectName(e.target.value);if(projectError)setProjectError('');}}/>
+              <button className="primary" type="submit" disabled={workspaceLocked||!projectName.trim()}><Plus size={16}/>{t('ui.createProject')}</button>
+            </div>
+          </form>
+          <div className="project-link-folder">
+            <span>{t('ui.existingProjectFolder')}</span>
+            <button className="secondary" type="button" disabled={workspaceLocked} onClick={()=>createProject(true)}><FolderOpen size={17}/>{t('ui.connectProjectFolder')}</button>
+          </div>
+          {projectError&&<p className="project-form-error" role="alert"><CircleAlert size={16}/>{projectError}</p>}
+          {working===t('ui.creatingProject')&&<p className="project-form-status" role="status">{working}</p>}
+        </div>}
       </div>}
       {isSettings&&<div className="settings-layout">
         <nav className="settings-nav" aria-label={t('ui.settingsSections')}>
-          <button aria-current={modal==='providers'?'page':undefined} onClick={()=>setModal('providers')}><Sparkles size={18}/>{t('ui.aiProviders')}</button>
-          <button aria-current={modal==='preferences'?'page':undefined} onClick={()=>setModal('preferences')}><Settings size={18}/>{t('ui.applicationSettings')}</button>
-          <button aria-current={modal==='archicad'?'page':undefined} onClick={()=>setModal('archicad')}><Cable size={18}/>{t('max.apps')}</button>
-          <button aria-current={modal==='about'?'page':undefined} onClick={()=>setModal('about')}><Info size={18}/>{t('ui.about')}</button>
+          <button aria-current={modal==='providers'?'page':undefined} data-dialog-focus={modal==='providers'?'':undefined} onClick={()=>setModal('providers')}><Sparkles size={18}/>{t('ui.aiProviders')}</button>
+          <button aria-current={modal==='preferences'?'page':undefined} data-dialog-focus={modal==='preferences'?'':undefined} onClick={()=>setModal('preferences')}><Settings size={18}/>{t('ui.applicationSettings')}</button>
+          <button aria-current={modal==='archicad'?'page':undefined} data-dialog-focus={modal==='archicad'?'':undefined} onClick={()=>setModal('archicad')}><Cable size={18}/>{t('max.apps')}</button>
+          <button aria-current={modal==='about'?'page':undefined} data-dialog-focus={modal==='about'?'':undefined} onClick={()=>setModal('about')}><Info size={18}/>{t('ui.about')}</button>
         </nav>
         <div className="settings-content">
           {modal==='preferences'&&<section className="settings-page" aria-labelledby="preferences-heading">
@@ -464,11 +539,11 @@ function App(){
           </section>}
           {modal==='providers'&&<section className="settings-page" aria-labelledby="providers-heading">
             <div className="settings-page-header"><div><h3 id="providers-heading">{t('ui.aiProviders')}</h3><p>{t('ui.providerSectionDescription')}</p></div><button className="secondary" disabled={busy||!!working} onClick={()=>editProvider()}><Plus size={16}/>{t('ui.addProvider')}</button></div>
-            {!state.providers.length&&<p className="settings-description">{t('ui.providerWelcome')}</p>}<div className="settings-card"><h4>{t('ui.oauthSignIn')}</h4><p className="settings-description">{t('ui.oauthSignInDescription')}</p><div className="oauth-options">{providerDefinitions.filter(def=>def.oauth).map(def=>{const existing=state.providers.find(p=>p.definitionId===def.id&&p.oauth);return <OAuthConnect key={def.id} definition={def} providerId={existing?.id} onState={setState} disabled={busy||!!working||existing?.oauth?.status==='revoking'} onBusy={value=>setWorking(value?t('ui.oauthWaiting'):'')} onConnected={oauthConnected}/>;})}<ClaudeConnect disabled={busy||!!working} progress={state.claudeProgress} onBusy={value=>setWorking(value?t('claude.detecting'):'')} onState={setState} onConnected={oauthConnected}/></div></div>
             {!!state?.providers.length&&<div className="settings-provider-list">{state.providers.map(p=><div className={`provider-row ${state.providerId===p.id?'active':''}`} key={p.id}>
               <button className="provider-select-row" disabled={busy||choosing||!!working} onClick={()=>chooseSettings({providerId:p.id})}><span className="provider-meta"><span className="provider-name-line"><strong>{p.name}{(p.oauth||p.cli)&&` · ${maskAccount(p.oauth?.accountName||p.cli?.accountName||'')}`}</strong>{state.providerId===p.id&&<span className="settings-badge">{t('ui.selectedInChat')}</span>}</span><small title={p.baseURL}>{p.cli?t('claude.localConnection'):p.baseURL} · {t('ui.modelCount',{count:p.models.length})}</small></span></button>
               <div className="provider-actions"><IconButton title={t('ui.editProvider')} disabled={busy||!!working} onClick={()=>editProvider(p)}><Pencil size={15}/></IconButton><IconButton title={t('ui.refreshModels')} disabled={busy||!!working||choosing||!!p.oauth&&p.oauth.status!=='connected'} onClick={()=>guard(()=>syncModels(p.id),t('ui.fetchingModels'))}><RotateCw size={15}/></IconButton><IconButton title={t(p.oauth?'ui.oauthDisconnect':'ui.deleteProvider')} disabled={busy||!!working||choosing} onClick={()=>guard(async()=>{try{const next=await api('deleteProvider',{id:p.id});setState(next);if(providerForm.id===p.id&&!next.providers.some((item:Provider)=>item.id===p.id))setProviderForm(next.providers.length?providerToForm(next.providers[0]):emptyProvider());}catch(error){setState(await api('bootstrap'));throw error;}},t('ui.providerRemoving'))}><X size={16}/></IconButton></div>
             </div>)}</div>}
+            {!state.providers.length&&<p className="settings-description">{t('ui.providerWelcome')}</p>}<div className="settings-card"><h4>{t('ui.oauthSignIn')}</h4><p className="settings-description">{t('ui.oauthSignInDescription')}</p><div className="oauth-options">{providerDefinitions.filter(def=>def.oauth).map(def=>{const existing=state.providers.find(p=>p.definitionId===def.id&&p.oauth);return <OAuthConnect key={def.id} definition={def} providerId={existing?.id} onState={setState} disabled={busy||!!working||existing?.oauth?.status==='revoking'} onBusy={value=>setWorking(value?t('ui.oauthWaiting'):'')} onConnected={oauthConnected}/>;})}<ClaudeConnect disabled={busy||!!working} progress={state.claudeProgress} onBusy={value=>setWorking(value?t('claude.detecting'):'')} onState={setState} onConnected={oauthConnected}/></div></div>
             <div className="settings-card settings-editor" ref={providerEditor}>
               <div className="settings-card-heading"><h4>{providerForm.cli?t('claude.setup'):providerForm.id?t('ui.providerConnection',{name:providerForm.name}):t('ui.addProvider')}</h4><p>{providerForm.id?t('ui.editingConnection'):t('ui.newConnection')}</p></div>
               {!providerForm.id&&<div className="settings-presets">{[...providerDefinitions.filter(def=>!def.oauth?.dynamicRegistration&&def.adapter!=='claude-code').map(def=>[def.name,def.baseURL]),[t('ui.localModel'),'http://localhost:1234/v1'],[t('ui.otherProvider'),'https://']].map(([name,baseURL])=><button key={baseURL} disabled={busy||!!working} onClick={()=>setProviderForm({...emptyProvider(),name,baseURL})}>{name}</button>)}</div>}
@@ -517,15 +592,31 @@ function App(){
             <div className="settings-card settings-app-identity"><img src="./helmet.png" alt={t('ui.yellowHardHat')} width="48" height="48"/><div><h4>Archi Helper</h4><p>{t('ui.architectSAssistant')}</p></div><span className="settings-version">v{state?.appVersion||update?.version||'—'}</span></div>
             <div className={`settings-card settings-update ${updateStatus==='error'?'has-error':''}`}><span className="settings-update-icon"><RotateCw size={23} className={['checking','downloading'].includes(updateStatus)?'spin':undefined}/></span><div className="settings-update-copy"><h4>{t('ui.updates')}</h4><p role="status">{updateDescription}</p></div>{updateStatus==='disabled'?<button className="secondary" onClick={()=>guard(()=>api('external',{url:'https://github.com/streletskiy/archi-helper/releases'}))}><ExternalLink size={15}/>{t('ui.openReleases')}</button>:<button className="secondary" disabled={!!working||['checking','downloading','ready','countdown','installing'].includes(updateStatus)} onClick={()=>guard(async()=>setUpdate(await api('checkUpdates')))}>{t('ui.checkForUpdates')}</button>}</div>
             <section className="settings-info-section"><h4>{t('ui.bundledComponents')}</h4><div className="settings-components">{[`Python${state?.runtimeInfo?.pythonVersion?' '+state.runtimeInfo.pythonVersion:''}`,'uv','MCP'].map(name=><span key={name}><Check size={14}/>{name}</span>)}</div></section>
-            <div className="settings-card tour-replay"><div><h4>{t('ui.tourReplayTitle')}</h4><p className="settings-description">{t('ui.tourReplayHint')}</p></div><button className="secondary" disabled={workspaceLocked} onClick={()=>{onboardingOffered.current=true;setModal('');setOnboarding('manual');}}><Play size={15}/>{t('ui.tourReplay')}</button></div>
+            <div className="settings-card tour-replay"><div><h4>{t('ui.tourReplayTitle')}</h4><p className="settings-description">{t('ui.tourReplayHint')}</p></div><button className="secondary" disabled={workspaceLocked} onClick={()=>{onboardingOffered.current=true;setModal('');requestAnimationFrame(()=>setOnboarding('manual'));}}><Play size={15}/>{t('ui.tourReplay')}</button></div>
             <footer className="settings-links"><button onClick={()=>guard(()=>api('external',{url:'https://github.com/streletskiy/archi-helper'}))}><ExternalLink size={14}/>{t('ui.projectOnGithub')}</button><button onClick={()=>guard(()=>api('external',{url:'https://github.com/ENZYME-APD/tapir-archicad-automation'}))}><ExternalLink size={14}/>Tapir Archicad Automation</button></footer>
           </section>}
         </div>
       </div>}
-      {modal==='tools'&&<div className="tool-browser"><div className="tool-browser-list"><div className="sidebar-search"><Search size={15}/><input aria-label={t('ui.findTool')} placeholder={t('ui.nameOrDescription')} value={toolSearch} onChange={e=>setToolSearch(e.target.value)}/></div><small>{t('ui.toolCount',{count:filteredTools.length})}</small><div>{filteredTools.map(t=><button key={t.key} className={selectedTool?.key===t.key?'selected':''} onClick={()=>chooseTool(t)}><span>{t.readOnly?<Search size={13}/>:<Wrench size={13}/>}</span>{t.name}</button>)}</div></div><div className="tool-browser-detail">{selectedTool?<><div className="tool-name"><h3>{selectedTool.name}</h3><span className={`tag ${selectedTool.readOnly?'green':''}`}>{selectedTool.readOnly?t('ui.read'):t('ui.modify')}</span></div><p className="muted">{selectedTool.description}</p><details><summary>{t('ui.parameterSchema')}</summary><pre>{pretty(selectedTool.inputSchema)}</pre></details><label>{t('ui.jsonParameters')}<textarea className="code-input" value={toolArgs} onChange={e=>setToolArgs(e.target.value)} rows={9}/></label><button className="primary" disabled={!session||busy||readOnly} onClick={()=>guard(async()=>{const args=JSON.parse(toolArgs);setModal('');await api('directTool',{projectId,sessionId:session?.id,key:selectedTool.key,args,mode});})}><Play size={15}/>{t('ui.run')}</button></>:<div className="tool-placeholder"><Wrench size={30}/><p>{t('ui.chooseAToolOnTheLeft')}</p></div>}</div></div>}
+      {modal==='tools'&&<div className="tool-browser">
+        <div className="tool-browser-list">
+          <label className="project-search"><Search size={16} aria-hidden="true"/><input data-dialog-focus aria-label={t('ui.findTool')} placeholder={t('ui.nameOrDescription')} value={toolSearch} onChange={e=>setToolSearch(e.target.value)}/></label>
+          <small>{t('ui.toolCount',{count:filteredTools.length})}</small>
+          <div>{filteredTools.map(tool=><button key={tool.key} className={currentTool?.key===tool.key?'selected':''} aria-current={currentTool?.key===tool.key||undefined} onClick={()=>chooseTool(tool)}><span>{tool.readOnly?<Search size={15}/>:<Wrench size={15}/>}</span>{tool.name}</button>)}</div>
+        </div>
+        <div className="tool-browser-detail">
+          {currentTool?<form onSubmit={event=>{event.preventDefault();runTool();}}>
+            <div className="tool-name"><h3>{currentTool.name}</h3><span className={`tag ${currentTool.readOnly?'green':''}`}>{currentTool.readOnly?t('ui.read'):t('ui.modify')}</span></div>
+            <p className="muted">{currentTool.description}</p>
+            <details><summary>{t('ui.parameterSchema')}</summary><pre>{pretty(currentTool.inputSchema)}</pre></details>
+            <label>{t('ui.jsonParameters')}<textarea className="code-input" value={toolArgs} aria-invalid={!!toolError} aria-describedby={toolError?'tool-json-error':undefined} onChange={e=>{setToolArgs(e.target.value);setToolError('');}} rows={9}/></label>
+            {toolError&&<p id="tool-json-error" className="project-form-error" role="alert"><CircleAlert size={16}/>{toolError}</p>}
+            <button className="primary" type="submit" disabled={!session||busy||readOnly}><Play size={15}/>{t('ui.run')}</button>
+          </form>:<div className="tool-placeholder" role="status"><Wrench size={30}/><p>{t(filteredTools.length?'ui.chooseAToolOnTheLeft':tools.length?'ui.noToolsFound':'ui.noToolsAvailable')}</p></div>}
+        </div>
+      </div>}
       {modal==='rename'&&<Rename title={session?.title||''} onSave={title=>guard(async()=>{await api('renameSession',{projectId,id:session?.id,title});setSession(s=>s?{...s,title}:s);await refreshSessions();setModal('');})}/>}
       {modal==='renameProject'&&renamingProject&&<Rename title={renamingProject.name} onSave={name=>guard(async()=>{const next=await api('renameProject',{id:renamingProject.id,name});setState(next);if(project?.id===renamingProject.id){const p=next.projects.find((p:Project)=>p.id===renamingProject.id);projectRef.current=p;setProject(p);}setModal('');})}/>}
-      {modal==='delete'&&deletion&&<div className="modal-body delete-confirm"><div className="delete-symbol"><Trash2 size={24}/></div><h3>{t(deletion.kind==='project'?'ui.deleteProjectQuestion':'ui.deleteSessionQuestion',{name:deletion.name})}</h3><p>{t(deletion.kind==='project'?'ui.deleteProjectDescription':'ui.deleteSessionDescription',{count:deletion.count??'—'})}</p><div className="form-actions"><button className="secondary" disabled={!!working} onClick={()=>setModal('')}>{t('ui.cancel')}</button><button className="danger-button" disabled={!!working||busy} onClick={deleteItem}><Trash2 size={16}/>{working||t('ui.deletePermanently')}</button></div></div>}
+      {modal==='delete'&&deletion&&<div className="modal-body delete-confirm"><div className="delete-symbol"><Trash2 size={24}/></div><h3>{t(deletion.kind==='project'?'ui.deleteProjectQuestion':'ui.deleteSessionQuestion',{name:deletion.name})}</h3><p>{t(deletion.kind==='project'?'ui.deleteProjectDescription':'ui.deleteSessionDescription',{count:deletion.count??'—'})}</p><div className="form-actions"><button className="secondary" data-dialog-focus disabled={!!working} onClick={()=>setModal('')}>{t('ui.cancel')}</button><button className="danger-button" disabled={!!working||busy} onClick={deleteItem}><Trash2 size={16}/>{working||t('ui.deletePermanently')}</button></div></div>}
     </section></div>}
     {onboarding&&state&&!modal&&!busy&&!approval&&!providerPrompt&&<Onboarding connection={state.connection||{}} focusOnOpen={onboarding==='manual'} onOpenConnection={()=>setModal('archicad')} onFinish={finishOnboarding}/>}
   </div>;
@@ -545,7 +636,13 @@ function ToolGroup({messages,reveal}:{messages:Message[];reveal:(relative?:strin
     <details onToggle={event=>setExpanded(event.currentTarget.open)} className={`tool-group ${running?'is-running':''} ${errors?'has-errors':''}`}><summary>{running?<RotateCw className="spin" size={14}/>:<Wrench size={14}/>}<strong>{active?title(active):t('ui.toolGroup',{count:messages.length})}</strong><span>{running?t('ui.running'):errors?t('ui.toolGroupErrors',{count:errors}):t('ui.toolGroupDone')}</span><ChevronDown size={14}/></summary>{expanded&&<div className="tool-group-content">{messages.map(m=><details key={m.id} className={`tool-message ${m.status}`}><summary><span className="tool-state">{m.status==='running'?<RotateCw className="spin" size={14}/>:m.status==='error'?<X size={14}/>:<Check size={14}/>}</span><strong>{title(m)}</strong><span>{m.status==='running'?t('ui.running'):m.artifact?bytes(m.artifact.bytes):''}</span><ChevronDown size={13}/></summary><div className="tool-detail">{m.args!==undefined&&<><label>{t('ui.parameters')}</label><pre>{pretty(m.args)}</pre></>}<label>{t('ui.result')}</label><pre>{m.text}</pre>{m.artifact&&<button className="text-button" onClick={()=>reveal(m.artifact?.path)}><FileText size={14}/>{t('ui.fullResult')}{' '}{bytes(m.artifact.bytes)}<ArrowUpRight size={13}/></button>}</div></details>)}</div>}</details>
   </div>;
 }
-function Rename({title,onSave}:{title:string;onSave:(s:string)=>void}){const [value,setValue]=useState(title);return <div className="modal-body"><label>{t('ui.name')}<input autoFocus maxLength={100} value={value} onChange={e=>setValue(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&value.trim())onSave(value.trim());}}/></label><div className="form-actions"><button className="primary" disabled={!value.trim()} onClick={()=>onSave(value.trim())}>{t('ui.save')}</button></div></div>;}
+function Rename({title,onSave}:{title:string;onSave:(name:string)=>void}){
+  const [value,setValue]=useState(title);
+  return <form className="modal-body" onSubmit={event=>{event.preventDefault();if(value.trim())onSave(value.trim());}}>
+    <label>{t('ui.name')}<input data-dialog-focus maxLength={100} value={value} onChange={event=>setValue(event.target.value)}/></label>
+    <div className="form-actions"><button className="primary" type="submit" disabled={!value.trim()}>{t('ui.save')}</button></div>
+  </form>;
+}
 function TapirProgress({progress}:{progress:TapirDownloadProgress}) {
   const {status,percent,total,transferred,bytesPerSecond,message,version}=progress;
   const active=['checking','downloading','verifying','installing'].includes(status),indeterminate=status==='checking'||status==='downloading'&&total<=0;
@@ -561,8 +658,9 @@ function UpdateNotice({update,updateOnly,onLater,onRetry,onRestart}:{update:any;
   const [now,setNow]=useState(Date.now());
   useEffect(()=>{if(update?.status!=='countdown')return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[update?.status,update?.restartAt]);
   const status=update.status,percent=Math.max(0,Math.min(100,Math.round(update.percent||0)));
-  const spinning=['checking','downloading','installing'].includes(status),indeterminate=['checking','installing'].includes(status);
-  const text=status==='checking'?t('ui.checkingUpdates'):status==='downloading'?t('ui.downloadingUpdate',{value0:percent}):status==='countdown'?t('ui.updateReadyRestartingInS',{value0:Math.max(0,Math.ceil((update.restartAt-now)/1000))}):status==='installing'?t(update.stage==='preparing'?'ui.updatePreparingTitle':update.stage==='restarting'?'ui.updateRestartingTitle':update.stage==='reopening'?'ui.reopenApplication':'ui.installingUpdate'):status==='error'?t('ui.updateFailed'):status==='current'?t('ui.youHaveTheLatestVersion'):update.deferred?t('ui.willUpdateOnNextLaunch'):t('ui.updateReadyWaitingForWorkToFinish');
+  const hasDownloadPercent=Number.isFinite(update.percent);
+  const spinning=['checking','downloading','installing'].includes(status),indeterminate=['checking','installing'].includes(status)||status==='downloading'&&!hasDownloadPercent;
+  const text=status==='checking'?t('ui.checkingUpdates'):status==='downloading'?t('ui.updateDownloadingTitle'):status==='countdown'?t('ui.updateReadyRestartingInS',{value0:Math.max(0,Math.ceil((update.restartAt-now)/1000))}):status==='installing'?t(update.stage==='preparing'?'ui.updatePreparingTitle':update.stage==='restarting'?'ui.updateRestartingTitle':update.stage==='reopening'?'ui.reopenApplication':'ui.installingUpdate'):status==='error'?t('ui.updateFailed'):status==='current'?t('ui.youHaveTheLatestVersion'):update.deferred?t('ui.willUpdateOnNextLaunch'):t('ui.updateReadyWaitingForWorkToFinish');
   const description=status==='checking'?t('ui.updateCheckingDescription'):status==='downloading'?t('ui.updateDownloadDescription'):status==='installing'?t(update.stage==='preparing'?'ui.updatePreparingDescription':update.stage==='restarting'?'ui.updateRestartingDescription':update.stage==='reopening'?'ui.updateReopeningDescription':'ui.updateInstallDescription'):status==='error'?t(updateOnly?'ui.updateInstallFailedDescription':'ui.updateRetryDescription'):status==='countdown'?t('ui.updateRestartDescription'):status==='ready'?t(update.deferred?'ui.updateDeferredDescription':'ui.updateWaitingDescription'):'';
   const step=status==='checking'?0:status==='downloading'?1:update.stage==='restarting'?3:2;
   const steps=[t('ui.updateCheckStage'),t('ui.updateDownloadStage'),t('ui.updateInstallStage'),t('ui.updateLaunchStage')];
@@ -570,7 +668,7 @@ function UpdateNotice({update,updateOnly,onLater,onRetry,onRestart}:{update:any;
     <div className="update-screen-brand"><img src="./helmet.png" alt="" width="144" height="144"/><span>Archi Helper</span></div>
     <div className="update-notice-heading"><span className="update-notice-icon" aria-hidden="true">{spinning?<RotateCw size={25} className="spin"/>:status==='error'?<CircleAlert size={25}/>:<Check size={25}/>}</span><div className="update-notice-copy" role="status"><strong>{text}</strong>{(update.nextVersion||update.version)&&<span>v{update.nextVersion||update.version}</span>}</div></div>
     {!['error','current'].includes(status)&&<><ol className="update-steps">{steps.map((label,index)=><li key={label} className={index<step?'done':index===step?'active':''} aria-current={index===step?'step':undefined}><span aria-hidden="true">{index<step?<Check size={12}/>:index===step&&spinning?<RotateCw size={12} className="spin"/>:<Circle size={12}/>}</span>{label}</li>)}</ol><div className={`update-progress ${indeterminate?'is-indeterminate':''}`} role="progressbar" aria-label={text} aria-valuemin={0} aria-valuemax={100} aria-valuenow={indeterminate?undefined:status==='downloading'?percent:100}><span style={{width:indeterminate?'30%':`${status==='downloading'?percent:100}%`}}/></div></>}
-    {status==='downloading'&&<div className="update-transfer"><span>{update.total>0?t('ui.updateTransfer',{transferred:bytes(update.transferred||0),total:bytes(update.total)}):`${percent}%`}</span>{update.bytesPerSecond>0&&<span>{t('ui.updateSpeed',{speed:bytes(update.bytesPerSecond)})}</span>}</div>}
+    {status==='downloading'&&(hasDownloadPercent||update.total>0||update.bytesPerSecond>0)&&<div className="update-transfer">{hasDownloadPercent&&<span>{percent}%</span>}{update.total>0&&<span>{t('ui.updateTransfer',{transferred:bytes(update.transferred||0),total:bytes(update.total)})}</span>}{update.bytesPerSecond>0&&<span>{t('ui.updateSpeed',{speed:bytes(update.bytesPerSecond)})}</span>}</div>}
     {description&&<p className="update-notice-description">{description}</p>}
     {(['ready','countdown'].includes(status)&&!update.deferred||status==='error')&&<div className="update-notice-actions">{status==='countdown'&&<button className="primary" onClick={onRestart}><RotateCw size={15}/>{t('ui.restartNow')}</button>}{status==='error'&&!updateOnly&&<button className="text-button" onClick={onLater}>{t('ui.continueWithoutUpdate')}</button>}<button className="secondary" onClick={status==='error'?onRetry:onLater}>{status==='error'?t(updateOnly?'ui.reopenApplication':'ui.checkForUpdates'):t('ui.later')}</button></div>}
   </section></div>;
