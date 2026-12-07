@@ -13106,6 +13106,7 @@
     "mesh-creation-contract",
     "model-edit-verification",
     "morph-face-surfaces",
+    "object-material-source",
     "object-rotation-contract",
     "python-workflow",
     "roof-shell-trim-contract",
