@@ -1,6 +1,6 @@
 # Сторонние компоненты
 
-3dsmax-mcp 2.0.1 (MIT) поставляется отдельной средой из [официального релиза](https://github.com/cl0nazepamm/3dsmax-mcp/releases/tag/v2.0.1). Лицензия находится в `resources/runtime/max-mcp/LICENSE.txt`, уведомления библиотек — в каталогах среды. Распаковщик InnoUnp используется только при сборке.
+Код и расширение 3dsmax-mcp 2.0.1 (MIT) извлекаются из официального релиза. Сервер запускается на встроенном CPython с отдельным набором зависимостей из `vendor/3dsmax-mcp/requirements.txt`. Лицензия находится в `resources/runtime/max-mcp/LICENSE.txt`, уведомления библиотек — в каталогах среды. Распаковщик InnoUnp используется только при сборке. [Официальный релиз](https://github.com/cl0nazepamm/3dsmax-mcp/releases/tag/v2.0.1)
 
 Код Archi Helper опубликован под MIT. Лицензия проекта не заменяет лицензии включённых компонентов.
 
@@ -8,8 +8,8 @@
 | --- | --- |
 | Electron, React, react-markdown, remark-gfm, TanStack Virtual, MCP SDK, electron-updater, jose | MIT; тексты лицензий поставляются с приложением |
 | lucide-react | ISC |
-| CPython 3.13.7 | PSF |
-| uv 0.11.26 | MIT; полный текст в `vendor/licenses/uv-MIT.txt` |
+| CPython 3.13.18 | PSF |
+| uv 0.13.13 | MIT; полный текст в `vendor/licenses/uv-MIT.txt` |
 | FastMCP | Apache-2.0 |
 | Pillow | HPND |
 | pypdf | BSD-3-Clause |

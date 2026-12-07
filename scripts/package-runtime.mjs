@@ -1,11 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {createRequire} from 'node:module';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-const require=createRequire(import.meta.url);
-const {getPath7za}=require('app-builder-lib/out/toolsets/7zip.js');
+const {getPath7za}=await import(new URL('./toolsets/7zip.js',import.meta.resolve('app-builder-lib')));
 
 export async function archiveRuntime(runtime,destination) {
   await fs.rm(destination,{force:true});

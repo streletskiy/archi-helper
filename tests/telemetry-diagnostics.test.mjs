@@ -28,7 +28,7 @@ test('Max findings retain SDK vocabulary and drop private scene and script data'
   assert.deepEqual(safe,{connected:true,max_year:2024,bridge_version:'2.0.1'});
 });
 
-const bundled=path.resolve('runtime/python/cpython-3.13.7-windows-x86_64-none/python.exe');
+const bundled=path.resolve('runtime/python/cpython-3.13.18-windows-x86_64-none/python.exe');
 const python=process.env.ARCHI_TEST_PYTHON||(await fs.access(bundled).then(()=>bundled).catch(()=>process.platform==='win32'?'python':'python3'));
 assert.equal(spawnSync(python,['-c','import json,urllib.request,runpy,threading'],{windowsHide:true}).status,0,'Python standard library is required');
 
