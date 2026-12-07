@@ -145,7 +145,7 @@ const env={...process.env,
 for(const key of Object.keys(env))if(/api.?key|token|secret|password|credential/i.test(key))delete env[key];
 await fs.mkdir(env.APPDATA,{recursive:true});await fs.mkdir(path.join(root,'assets/brand'),{recursive:true});
 const client=new Client({name:'archi-helper-brand',version:'1.0'});
-const transport=new StdioClientTransport({command:path.join(root,'runtime/python/cpython-3.13.7-windows-x86_64-none/python.exe'),args:['-m','aseprite_mcp'],env,stderr:'pipe'});
+const transport=new StdioClientTransport({command:path.join(root,'runtime/python/cpython-3.13.18-windows-x86_64-none/python.exe'),args:['-m','aseprite_mcp'],env,stderr:'pipe'});
 const log=[];
 async function call(name,args){
   const result=await client.callTool({name,arguments:args},undefined,{timeout:180000});
