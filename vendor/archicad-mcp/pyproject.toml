@@ -4,9 +4,9 @@ version = "0.2.0"
 description = "MCP server for Graphisoft Archicad, built from the Tapir add-on command definitions"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
-    "fastmcp>=4.0.10,<5",
+    "fastmcp>=4.1.2,<5",
     "jsonschema>=4.18",
 ]
 

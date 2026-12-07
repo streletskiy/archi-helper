@@ -15,11 +15,110 @@
 .message-copy.is-copied{color:var(--theme-text,#4d7b40)}
 .message-bubble .prose{font-size:inherit}
 .message-bubble .primary{margin-top:12px}
-.message.system .message-bubble{background:var(--theme-surface-soft,#faf5e8);border-color:var(--theme-warning-border,#ece3c9);color:var(--theme-text,#806f4c)}
-.message.system{padding-left:50px}
+.message.system .message-bubble,.message.notice .message-bubble{background:var(--theme-surface-soft,#faf5e8);border-color:var(--theme-warning-border,#ece3c9);color:var(--theme-text,#806f4c)}
+.message.system,.message.notice{padding-left:50px}
 .tool-activity{margin-left:50px;margin-bottom:22px}
 .working-indicator{margin-left:38px;gap:8px}
 .working-indicator>span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:1100px){.chat-message.user{padding-left:25px}.message-bubble{padding:14px 16px}.chat-message.user .message-body{max-width:94%}}
+
+.message-stream-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 23px;
+  padding: 2px 8px;
+  border: 1px solid var(--theme-border,#dce4d4);
+  border-radius: 6px;
+  background: var(--theme-surface-soft,#f5f7f1);
+  color: var(--theme-text,#283c32);
+  font-weight: 500;
+  animation: response-status-in 170ms ease-out both;
+}
+.message-stream-status i {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--theme-focus);
+  animation: response-status-pulse 1.45s ease-in-out infinite;
+}
+.is-streaming .message-bubble { animation: reply-enter 165ms ease-out both; }
+@keyframes reply-enter {
+  from { opacity: .7; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes response-status-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes response-status-pulse {
+  50% { opacity: .48; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .message-stream-status,.message-stream-status i,.is-streaming .message-bubble { animation: none; }
+}
+
+.message-notice-label { color: var(--theme-warning-text,#805d36); }
+.message-bubble > :first-child:is(h1,h2,h3) { margin-top: 0; }
+.message-table,.message-code {
+  max-width: 100%;
+  margin: 12px 0;
+  border: 1px solid var(--theme-border,#dce4d4);
+  border-radius: 8px;
+}
+.message-table { overflow: auto; }
+.message-bubble .message-table table {
+  display: table;
+  min-width: max(100%, 24rem);
+  overflow: visible;
+  font-size: 12px;
+}
+.message-table :is(th,td) { min-width: 7em; }
+.message-table th { overflow-wrap: normal; }
+.message-table thead,.message-code-header {
+  background: var(--theme-surface-raised,#eaf0e1);
+}
+.message-code-header {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 8px 4px 12px;
+  color: var(--theme-secondary,#526649);
+  font-size: 12px;
+  border-radius: 7px 7px 0 0;
+}
+.message-code-header .message-copy {
+  min-height: 28px;
+  background: var(--theme-surface,#fcfcf9);
+  color: var(--theme-text,#283c32);
+}
+.message-code-header .message-copy:hover:not(:disabled) {
+  background: var(--theme-hover,#dce4d4);
+}
+.is-streaming .message-code-header .message-copy { visibility: hidden; }
+.message-bubble .message-code pre {
+  margin: 0;
+  border-radius: 0 0 7px 7px;
+  background: var(--theme-surface-soft,#f5f7f1);
+}
+.message-bubble .message-code pre code {
+  font: 12px/1.6 Consolas,monospace;
+  background: transparent;
+}
+.message-table:focus-visible,.message-code pre:focus-visible,
+.message-copy:focus-visible {
+  outline: 2px solid var(--theme-focus);
+  outline-offset: -2px;
+}
+.copy-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 
 .main{position:relative}.chat-drop-overlay{position:absolute;inset:8px;z-index:20;pointer-events:none;border:2px dashed var(--theme-accent);border-radius:16px;background:var(--theme-surface);opacity:.96;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--theme-text)}.chat-preference{display:flex;align-items:center;gap:24px;justify-content:space-between}.settings-switch{width:44px;height:26px;flex:none;border-radius:20px;padding:3px;background:var(--theme-border);justify-content:flex-start}.settings-switch[aria-checked="true"]{background:var(--theme-accent)}.settings-switch>span{width:20px;height:20px;border-radius:50%;background:var(--theme-surface);box-shadow:0 1px 3px #0003;transition:transform .15s}.settings-switch[aria-checked="true"]>span{transform:translateX(18px)}

@@ -154,10 +154,14 @@ export class MaxConnection {
         const env={};
         for(const name of ['SystemRoot','PATH','TEMP','TMP','APPDATA','LOCALAPPDATA','ProgramData','USERPROFILE','PROGRAMFILES','PROGRAMFILES(X86)'])
           if(process.env[name])env[name]=process.env[name];
-        Object.assign(env,{MCP_MAX_PID:String(item.pid),MCP_TOOL_PROFILE:'full',MCP_TOOL_DOCS:'complete',PYTHONUTF8:'1'});
-        const command=path.join(this.runtime,'max-mcp','runtime','python.exe');
+        Object.assign(env,{MCP_MAX_PID:String(item.pid),MCP_TOOL_PROFILE:'full',MCP_TOOL_DOCS:'complete'});
+        const manifest=JSON.parse(await fs.readFile(path.join(this.runtime,'manifest.json'),'utf8'));
+        const command=path.join(this.runtime,manifest.python);
+        const sitePackages=path.join(this.runtime,'max-mcp','site-packages');
+        const args=['-I','-S','-B','-X','utf8','-c',
+          'import site, sys; site.addsitedir(sys.argv[1]); from maxmcp.server import main; main()',sitePackages];
         try{
-          await server.add('max',new StdioClientTransport({command,args:['-B','-c','from maxmcp.server import main; main()'],env,stderr:'pipe'}));
+          await server.add('max',new StdioClientTransport({command,args,env,stderr:'pipe'}));
           return server;
         }catch(error){await server.close();throw error;}
       })();

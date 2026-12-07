@@ -6,7 +6,8 @@ kind: "skill"
 activation: "auto"
 enabled: true
 tags: ["gdl","library","window","окно","библиотека","материал","поверхность"]
-triggers: ["gdl","library","window","окно","окон","остекл","библиотеч","материал","поверхност","CreateWindows","ModifyWindows","GetAvailableLibraryParts","GetFavoritesByType","favoriteName","libraryPartName","GetGDLParametersOfElements","SetGDLParametersOfElements"]
+triggers: ["gdl","library","window","окно","окон","остекл","библиотеч","материал","поверхност","CreateWindows","ModifyWindows","GetAvailableLibraryParts","GetFavoritesByType","favoriteName","libraryPartName","GetGDLParametersOfElements","SetGDLParametersOfElements","GetSurfaces","индекс"]
+absorbsFindings: ["54583f8a76e46e09c604f120ea92f69ecfcb1ccd6c45543faa1439024e2a3c5f"]
 related: ["archicad-capabilities","python-workflow"]
 ---
 
@@ -40,6 +41,16 @@ related: ["archicad-capabilities","python-workflow"]
 Для `SetGDLParametersOfElements` входной массив называется `elementsWithGDLParameters`. Каждая запись содержит `elementId` и `gdlParameters`, внутри которого передаются `name` или `index` и `value`. Не используйте похожее недокументированное имя `elementWithGDLParametersArray` и не добавляйте лишнюю оболочку к `elementId`.
 
 Если параметр хранит ссылку на атрибут числовым индексом, передавайте индекс требуемого типа, а не название материала строкой. Для поверхности получите текущий каталог через `GetAttributesByType` с `attributeType="Surface"` и разрешите нужный индекс программно. Не подставляйте случайный индекс и не считайте все числовые параметры ссылками на поверхности: решение определяется прочитанным типом параметра.
+
+Если `CreateSurfaces` вернул новую поверхность и следующий вызов требует её числовой индекс, проверьте каждую запись `attributeIds[]`. Успешная запись содержит `attributeId` с `guid`, отказ содержит `error`. Передайте успешные записи в одноимённый массив запроса `GetSurfaces`. В `surfaces[]` найдите ответ по `attributeId.guid`, проверьте имя и возьмите целочисленный `index`. Сверяйте запись и тип параметра перед передачей индекса в GDL. При ошибке чтения, частичном или неизвестном исходе создания проверьте каталог поверхностей и разрешите GUID до следующей записи. Повторяйте создание только для поверхностей, отсутствие которых удалось подтвердить.
+
+Явно синтетический запрос чтения поверхности по полученному идентификатору.
+
+```json
+{"attributeIds":[{"attributeId":{"guid":"00000000-0000-4000-8000-000000000001"}}]}
+```
+
+Контракт `CreateSurfaces` 1.2.2 и `GetSurfaces` 1.5.4 проверен по поставляемым схемам Tapir 1.7.2, схемам Tapir 2.0.0 и синтетическому JSON. Присваивание индекса параметру и отображение поверхности в PLN требуют отдельной проверки. [Схемы Tapir 2.0.0](https://github.com/ENZYME-APD/tapir-archicad-automation/blob/2.0.0/docs/archicad-addon/command_definitions.js#L22382)
 
 Изменения требуют разрешённого пользователем режима работы. Сохраните прежние значения локально, сначала выполните ограниченную пробу, затем проверьте **каждый** элемент `executionResults`. Ответ MCP без `isError` может содержать `success:false` и `error`: это частичная или полная неудача команды. Не повторяйте весь изменяющий пакет автоматически, если часть операций уже выполнилась.
 

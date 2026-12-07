@@ -12,7 +12,7 @@ const api=(method:string,input?:unknown)=>window.archi.call(method,input);
 const blank=():Entry=>({title:'',summary:'',text:'',kind:'knowledge',activation:'auto',scope:'global',enabled:true,tags:[],archicad:[],source:'user'});
 
 export function KnowledgeLibrary({projectId,projectName,selected,onSelected,onClose}:{projectId:string;projectName:string;selected:KnowledgeSelection[];onSelected:(value:KnowledgeSelection[])=>void;onClose:()=>void}) {
-  const dialog=useRef<HTMLDialogElement>(null),[library,setLibrary]=useState<Library|null>(null),[entry,setEntry]=useState<Entry|null>(null),[baseline,setBaseline]=useState('');
+  const dialog=useRef<HTMLDialogElement>(null),detail=useRef<HTMLElement>(null),[library,setLibrary]=useState<Library|null>(null),[entry,setEntry]=useState<Entry|null>(null),[baseline,setBaseline]=useState('');
   const [query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[editing,setEditing]=useState(false),[preview,setPreview]=useState(false),[pending,setPending]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const [tags,setTags]=useState(''),[versions,setVersions]=useState(''),[confirmation,setConfirmation]=useState<{text:string;action:()=>void}|null>(null);
   const serial=JSON.stringify({entry,tags,versions}),dirty=editing&&serial!==baseline;
@@ -22,6 +22,7 @@ export function KnowledgeLibrary({projectId,projectName,selected,onSelected,onCl
   const replace=(next:Entry,edit=false)=>{setEntry(next);setTags(next.tags.join(', '));setVersions(next.archicad.join(', '));setBaseline(JSON.stringify({entry:next,tags:next.tags.join(', '),versions:next.archicad.join(', ')}));setEditing(edit);setPreview(false);setError('');};
   const navigate=(action:()=>void)=>{if(pending)return;if(dirty)setConfirmation({text:t('knowledge.unsaved'),action});else action();};
   useEffect(()=>{const previous=document.activeElement as HTMLElement|null;dialog.current?.showModal();void run(async()=>{await refresh();});return()=>{dialog.current?.close();previous?.focus();};},[]);
+  useEffect(()=>{detail.current?.scrollTo(0,0);},[entry?.id,editing]);
   const open=(item:Entry)=>navigate(()=>void run(async()=>replace(await api('knowledgeRead',{projectId,id:item.id}))));
   const save=()=>void run(async()=>{
     if(!entry)return;
@@ -47,12 +48,15 @@ export function KnowledgeLibrary({projectId,projectName,selected,onSelected,onCl
       <button className="primary knowledge-new" disabled={pending} onClick={()=>navigate(()=>replace(blank(),true))}><Plus size={17}/>{t('knowledge.new')}</button>
       <label className="knowledge-search"><Search size={16}/><input aria-label={t('knowledge.search')} placeholder={t('knowledge.search')} value={query} onChange={event=>setQuery(event.target.value)}/></label>
       <nav className="knowledge-filters" aria-label={t('knowledge.scope')}>{(['all','mine','project','system','findings','archive'] as const).map(value=><button key={value} aria-pressed={filter===value} onClick={()=>setFilter(value)}>{t(`knowledge.${value}`)}</button>)}</nav>
-      <div className="knowledge-list">{visible.map(item=><button key={item.id} className={entry?.id===item.id?'selected':''} onClick={()=>open(item)} disabled={pending}>
+      <div className="knowledge-list">{visible.map(item=><button key={item.id} className={entry?.id===item.id?'selected':''} aria-current={entry?.id===item.id||undefined} onClick={()=>open(item)} disabled={pending}>
         <span className="knowledge-list-icon">{item.kind==='skill'?<Sparkles size={17}/>:<FileText size={17}/>}</span><span><strong>{item.title}</strong><small>{t(item.source==='agent'?'knowledge.findings':item.source==='bundled'?'knowledge.system':item.scope==='project'?'knowledge.project':'knowledge.global')} · {t(item.archived?'knowledge.archive':`knowledge.${item.enabled?item.activation:'disabled'}`)}</small></span>{selected.some(chosen=>chosen.id===item.id)?<Check size={15}/>:<ChevronRight size={13}/>}</button>)}
-        {!visible.length&&<div className="knowledge-empty"><BookOpen size={28}/><strong>{t(library?.entries.length?'knowledge.noResults':'knowledge.empty')}</strong><p>{t('knowledge.emptyHint')}</p></div>}
+        {!visible.length&&(library||!error)&&<div className="knowledge-empty" role="status"><BookOpen size={25} aria-hidden="true"/>
+          <strong>{t(!library?'knowledge.loading':library.entries.length?'knowledge.noResults':'knowledge.empty')}</strong>
+          {!!library&&!library.entries.length&&<p>{t('knowledge.emptyHint')}</p>}
+        </div>}
       </div>
       <div className="knowledge-library-actions"><button onClick={()=>navigate(()=>void run(async()=>{await refresh();if(entry?.id&&!prompt)replace(await api('knowledgeRead',{projectId,id:entry.id}));}))} disabled={pending}><RefreshCw size={15}/>{t('knowledge.refresh')}</button><button onClick={()=>void run(async()=>{await api('knowledgeFolder',{source:entry?.source==='agent'||filter==='findings'||filter==='archive'?'agent':'user'});})} disabled={pending}><FolderOpen size={15}/>{t('knowledge.folder')}</button><button onClick={()=>navigate(()=>void run(async()=>{const result=await api('knowledgePrompt');replace({...blank(),id:'system-prompt',title:t('knowledge.prompt'),summary:t('knowledge.promptHint'),text:result.text,source:'bundled',scope:'system'});} ))} disabled={pending}><FileText size={15}/>{t('knowledge.prompt')}</button></div>
-    </aside><main className="knowledge-detail">
+    </aside><main className="knowledge-detail" ref={detail}>
       {error&&<p className="knowledge-error" role="alert">{error}</p>}{notice&&<p className="knowledge-notice" role="status">{notice}</p>}
       {!!library?.issues.length&&<details className="knowledge-error"><summary>{t('knowledge.issues')} ({library.issues.length})</summary>{library.issues.map(issue=><p key={issue.file}>{issue.file}: {issue.error}</p>)}</details>}
       {!entry?<div className="knowledge-intro"><div className="knowledge-intro-icon"><BookOpen size={38}/><Sparkles size={20}/></div><h3>{t('knowledge.budget')}</h3><p>{t('knowledge.budgetHint')}</p><div className="knowledge-mode-cards">{(['auto','manual','always'] as const).map(mode=><div key={mode}><strong>{t(`knowledge.${mode}`)}</strong><p>{t(`knowledge.${mode}Hint`)}</p></div>)}</div><p>{t('knowledge.pick')}</p></div>:<>

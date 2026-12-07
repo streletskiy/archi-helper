@@ -1,7 +1,7 @@
 {
   "name": "ac-helper",
   "productName": "Archi Helper",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Architect assistant for Archicad and 3ds Max",
   "author": "streletskiy",
   "private": true,
@@ -28,8 +28,8 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",
-    "electron": "44.11.5",
-    "electron-builder": "26.15.3",
+    "electron": "44.12.1",
+    "electron-builder": "27.0.0-alpha.17",
     "electron-updater": "6.8.11",
     "esbuild": "0.28.2",
     "jose": "6.2.18",
@@ -43,12 +43,15 @@
     "vite": "^7.2.0"
   },
   "overrides": {
-    "minimatch@>=9": "11.0.4"
+    "node-gyp": {
+      "tar": "8.1.4"
+    }
   },
   "build": {
     "appId": "app.ac-helper.archi",
     "productName": "Archi Helper",
     "compression": "maximum",
+    "electronUpdaterCompatibility": ">=6",
     "afterPack": "scripts/package-runtime.mjs",
     "electronLanguages": [
       "en-US",
@@ -83,9 +86,11 @@
           "requirements.lock",
           "api-catalog.json",
           "tessdata/**/*",
-          "max-mcp/**/*",
+          "max-mcp/site-packages/**/*",
+          "max-mcp/3dsmax-mcp/**/*",
+          "max-mcp/LICENSE.txt",
           "dictionaries/**/*",
-          "python/cpython-3.13.7-windows-x86_64-none/**/*",
+          "python/cpython-3.13.18-windows-x86_64-none/**/*",
           "!**/__pycache__/**",
           "!**/*.pyc",
           "!**/pymupdf/mupdf-devel/**",
@@ -118,7 +123,8 @@
       }
     ],
     "win": {
-      "icon": "public/icon.ico"
+      "icon": "public/icon.ico",
+      "verifyUpdateCodeSignature": false
     },
     "nsis": {
       "include": "assets/installer.nsh",
