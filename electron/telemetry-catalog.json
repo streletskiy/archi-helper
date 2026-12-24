@@ -13116,6 +13116,7 @@
     "roof-shell-trim-contract",
     "surface-texture-reference",
     "view-map-creation-contract",
+    "wall-quantities-contract",
     "wall-surface-override",
     "wall-visibility-readback",
     "zone-stamp-area-label"

@@ -18,6 +18,7 @@
 | [Ссылка поверхности на текстуру из библиотеки](common/surface-texture-reference.md) · `surface-texture-reference` | Создание поверхности с библиотечной текстурой | Имя без расширения и чтение записанной ссылки |
 | [Источник поверхностей библиотечного объекта](common/object-material-source.md) · `object-material-source` | Выбор поверхности объекта в ModifyObjects | Флаг useObjectMaterials, GUID переопределения и обратное чтение |
 | [Переопределение покрытий стены](common/wall-surface-override.md) · `wall-surface-override` | Смена покрытия одной стороны стены | Флаг overridden, идентификатор поверхности и проверка остальных сторон |
+| [Площади сторон и объёмы стен](common/wall-quantities-contract.md) · `wall-quantities-contract` | Ведомость площадей и объёмов стен | Сторона стены, вид расчёта и проверка правил вычета проёмов |
 | [Поворот библиотечного объекта](common/object-rotation-contract.md) · `object-rotation-contract` | Установка и проверка угла Object | Радианы, исходный угол и повторное чтение |
 | [Пакетные изменения и геометрия](common/model-edit-verification.md) · `model-edit-verification` | Создание элементов и атрибутов, перекрытия, Morph и частичные сбои | Снимок состояния, проверка каждой записи, чтение после изменения и ограниченный повтор |
 | [Перемещение и копирование элементов](common/move-elements-contract.md) · `move-elements-contract` | Сдвиг или создание копии через MoveElements | Полный вектор, проверка исходника и защита от повторного сдвига |
