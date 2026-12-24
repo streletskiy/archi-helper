@@ -9,7 +9,7 @@
 | Electron, React, react-markdown, remark-gfm, TanStack Virtual, MCP SDK, electron-updater, jose | MIT; тексты лицензий поставляются с приложением |
 | lucide-react | ISC |
 | CPython 3.13.18 | PSF |
-| uv 0.13.13 | MIT; полный текст в `vendor/licenses/uv-MIT.txt` |
+| uv 0.14.0 | MIT; полный текст в `vendor/licenses/uv-MIT.txt` |
 | FastMCP | Apache-2.0 |
 | Pillow | HPND |
 | pypdf | BSD-3-Clause |
