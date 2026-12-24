@@ -12,6 +12,7 @@
 | [Аудит макетов](common/layout-audit.md) · `layout-audit` | Комплект, Publisher, PDF | Раздельный учёт покрытия |
 | [Размещение чертежа на макете](common/drawing-placement-contract.md) · `drawing-placement-contract` | Подготовка запроса CreateDrawings | Источник, база назначения и параметры масштаба |
 | [Python](common/python-workflow.md) · `python-workflow` | Работа с SDK и зависимостями | Точные сигнатуры, отдельная среда |
+| [Перспектива и аксонометрия 3D-окна](common/projection-settings-contract.md) · `projection-settings-contract` | Изменение камеры или угла обзора | Снимок исходной проекции и проверка ветки записи в текущей схеме |
 | [Библиотечные элементы и GDL](common/library-parts-gdl.md) · `library-parts-gdl` | Окна, библиотечные части, материалы и параметры GDL | Точная схема, тип значения, поэлементный результат и чтение после изменения |
 | [Ссылка поверхности на текстуру из библиотеки](common/surface-texture-reference.md) · `surface-texture-reference` | Создание поверхности с библиотечной текстурой | Имя без расширения и чтение записанной ссылки |
 | [Источник поверхностей библиотечного объекта](common/object-material-source.md) · `object-material-source` | Выбор поверхности объекта в ModifyObjects | Флаг useObjectMaterials, GUID переопределения и обратное чтение |

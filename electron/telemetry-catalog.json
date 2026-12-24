@@ -13109,6 +13109,7 @@
     "morph-face-surfaces",
     "object-material-source",
     "object-rotation-contract",
+    "projection-settings-contract",
     "python-workflow",
     "roof-shell-trim-contract",
     "surface-texture-reference",
