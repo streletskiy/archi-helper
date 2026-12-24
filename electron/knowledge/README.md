@@ -19,6 +19,7 @@
 | [Переопределение покрытий стены](common/wall-surface-override.md) · `wall-surface-override` | Смена покрытия одной стороны стены | Флаг overridden, идентификатор поверхности и проверка остальных сторон |
 | [Поворот библиотечного объекта](common/object-rotation-contract.md) · `object-rotation-contract` | Установка и проверка угла Object | Радианы, исходный угол и повторное чтение |
 | [Пакетные изменения и геометрия](common/model-edit-verification.md) · `model-edit-verification` | Создание элементов и атрибутов, перекрытия, Morph и частичные сбои | Снимок состояния, проверка каждой записи, чтение после изменения и ограниченный повтор |
+| [Перемещение и копирование элементов](common/move-elements-contract.md) · `move-elements-contract` | Сдвиг или создание копии через MoveElements | Полный вектор, проверка исходника и защита от повторного сдвига |
 | [Обрезка крышей или оболочкой](common/roof-shell-trim-contract.md) · `roof-shell-trim-contract` | Применение, чтение или снятие связи обрезки | Сверка схемы, направления связи и результата каждой операции |
 | [Рельеф Mesh](common/mesh-creation-contract.md) · `mesh-creation-contract` | Подготовка JSON для CreateMeshes | Текущая схема; геометрия требует отдельной проверки |
 | [Пересечение с гранью](common/geometry-boundary-checks.md) · `geometry-boundary-checks` | Граница, промах или допуск локального расчёта | Исходная точка, явная классификация и проверка граничных случаев |
