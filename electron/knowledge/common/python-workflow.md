@@ -6,7 +6,8 @@ kind: "skill"
 activation: "auto"
 enabled: true
 tags: ["python","sdk","types","питон","скрипт"]
-triggers: ["python","sdk","script","скрипт","питон","run_python","GetElementsByType"]
+triggers: ["python","sdk","script","скрипт","питон","run_python","GetElementsByType","GetDatabaseIdFromNavigatorItemId","executionResultForDatabases","databases"]
+absorbsFindings: ["a46861bb00dddb946cee0dc8bcdb1d413dd724f1b42bf290ca1fb4da4f89c200"]
 related: ["archicad-capabilities"]
 ---
 
@@ -35,6 +36,20 @@ related: ["archicad-capabilities"]
 После ошибки исправьте контейнер и обязательное поле, затем повторите только нужное чтение. В прямом JSON-ответе сначала проверьте `succeeded` и `error`, затем `result.elements`; помощник Tapir возвращает уже распакованный словарь. При запросе нескольких баз через Tapir отдельно проверьте `executionResultForDatabases`: наличие `elements` не заменяет проверку результатов баз. Успешный вызов и пустой список сами по себе не подтверждают нужное покрытие проекта.
 
 Проверка 2026-10-29 ограничена поставляемым каталогом Tapir 1.7.2, сигнатурами SDK, [документацией Graphisoft](https://archicadapi.graphisoft.com/archicadPythonPackage/archicad.html#archicad.Commands.GetElementsByType) и синтетическими JSON-запросами. Новый интеграционный запуск в PLN не выполнялся.
+
+### Выборка из базы вида в Tapir
+
+Для выборки из конкретного вида сначала получите `databases` через `GetDatabaseIdFromNavigatorItemId`. Передавайте в `GetElementsByType` записи с обёрткой `databaseId`. Идентификатор навигатора и GUID базы имеют разное назначение. Согласно описанию Tapir 3.1.0, при пропуске `databases` команда работает с текущей базой. Для полной выборки с плана определите его базу через `GetDatabases`.
+
+Синтетические аргументы Tapir для одной базы.
+
+```json
+{"elementType":"Wall","databases":[{"databaseId":{"guid":"00000000-0000-4000-8000-000000000002"}}]}
+```
+
+В схеме 3.1.0 возможен `cancelled: true`. Даже при наличии `elements` такой ответ неполон. Если нельзя установить покрытие по `executionResultForDatabases`, повторите разрешённое чтение по одной базе и учитывайте результаты каждой отдельно. Для базы с прерванным чтением замените частичную выборку полной, чтобы не посчитать элементы дважды.
+
+Проверка 2026-12-24 охватывает синтетический JSON и схемы из поставляемого Tapir 1.7.2, [Tapir 2.0.0](https://github.com/ENZYME-APD/tapir-archicad-automation/tree/2.0.0/docs/archicad-addon) и [Tapir 3.1.0](https://github.com/ENZYME-APD/tapir-archicad-automation/tree/3.1.0/docs/archicad-addon). Изменения в PLN не проверялись.
 
 ## Ответы, зависимости и восстановление
 
