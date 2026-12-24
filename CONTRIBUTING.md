@@ -2,7 +2,7 @@
 
 ## Локальный запуск
 
-На машине разработчика нужны Windows x64, Git, Node.js 22.12+ и uv 0.13.13.
+На машине разработчика нужны Windows x64, Git, Node.js 22.12+ и uv 0.14.0.
 
 ```powershell
 git clone https://github.com/streletskiy/archi-helper.git

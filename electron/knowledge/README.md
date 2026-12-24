@@ -12,14 +12,20 @@
 | [Аудит макетов](common/layout-audit.md) · `layout-audit` | Комплект, Publisher, PDF | Раздельный учёт покрытия |
 | [Размещение чертежа на макете](common/drawing-placement-contract.md) · `drawing-placement-contract` | Подготовка запроса CreateDrawings | Источник, база назначения и параметры масштаба |
 | [Python](common/python-workflow.md) · `python-workflow` | Работа с SDK и зависимостями | Точные сигнатуры, отдельная среда |
+| [Перспектива и аксонометрия 3D-окна](common/projection-settings-contract.md) · `projection-settings-contract` | Изменение камеры или угла обзора | Снимок исходной проекции и проверка ветки записи в текущей схеме |
 | [Библиотечные элементы и GDL](common/library-parts-gdl.md) · `library-parts-gdl` | Окна, библиотечные части, материалы и параметры GDL | Точная схема, тип значения, поэлементный результат и чтение после изменения |
+| [Размеры дверей и окон](common/opening-size-contract.md) · `opening-size-contract` | Правка ширины и высоты двери или окна | Тип проёма, положительные размеры и отдельная проверка отметки |
 | [Ссылка поверхности на текстуру из библиотеки](common/surface-texture-reference.md) · `surface-texture-reference` | Создание поверхности с библиотечной текстурой | Имя без расширения и чтение записанной ссылки |
 | [Источник поверхностей библиотечного объекта](common/object-material-source.md) · `object-material-source` | Выбор поверхности объекта в ModifyObjects | Флаг useObjectMaterials, GUID переопределения и обратное чтение |
+| [Переопределение покрытий стены](common/wall-surface-override.md) · `wall-surface-override` | Смена покрытия одной стороны стены | Флаг overridden, идентификатор поверхности и проверка остальных сторон |
+| [Площади сторон и объёмы стен](common/wall-quantities-contract.md) · `wall-quantities-contract` | Ведомость площадей и объёмов стен | Сторона стены, вид расчёта и проверка правил вычета проёмов |
 | [Поворот библиотечного объекта](common/object-rotation-contract.md) · `object-rotation-contract` | Установка и проверка угла Object | Радианы, исходный угол и повторное чтение |
 | [Пакетные изменения и геометрия](common/model-edit-verification.md) · `model-edit-verification` | Создание элементов и атрибутов, перекрытия, Morph и частичные сбои | Снимок состояния, проверка каждой записи, чтение после изменения и ограниченный повтор |
+| [Перемещение и копирование элементов](common/move-elements-contract.md) · `move-elements-contract` | Сдвиг или создание копии через MoveElements | Полный вектор, проверка исходника и защита от повторного сдвига |
 | [Обрезка крышей или оболочкой](common/roof-shell-trim-contract.md) · `roof-shell-trim-contract` | Применение, чтение или снятие связи обрезки | Сверка схемы, направления связи и результата каждой операции |
 | [Рельеф Mesh](common/mesh-creation-contract.md) · `mesh-creation-contract` | Подготовка JSON для CreateMeshes | Текущая схема; геометрия требует отдельной проверки |
 | [Пересечение с гранью](common/geometry-boundary-checks.md) · `geometry-boundary-checks` | Граница, промах или допуск локального расчёта | Исходная точка, явная классификация и проверка граничных случаев |
+| [Вершины и контуры тел в 3D](common/body-geometry-contract.md) · `body-geometry-contract` | Чтение полигонов через Get3DGeometryOfElements | Индексы в пределах тела, отдельные контуры отверстий |
 | [Назначение слоя](common/layer-assignment-verification.md) · `layer-assignment-verification` | Смена layerIndex и ошибка блокировки | Каталог индексов, состояния обоих слоёв и обратное чтение |
 | [Покрытия граней Morph](common/morph-face-surfaces.md) · `morph-face-surfaces` | Общий surfaceId не меняет ожидаемые покрытия | Полное тело, явные покрытия и отдельная проверка геометрии |
 | [Высота и видимость Wall](common/wall-visibility-readback.md) · `wall-visibility-readback` | Проверка незаданных полей после изменения стены | Полный снимок; возврат высоты и success не доказывают полного восстановления |
