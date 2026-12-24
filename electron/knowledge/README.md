@@ -20,6 +20,7 @@
 | [Обрезка крышей или оболочкой](common/roof-shell-trim-contract.md) · `roof-shell-trim-contract` | Применение, чтение или снятие связи обрезки | Сверка схемы, направления связи и результата каждой операции |
 | [Рельеф Mesh](common/mesh-creation-contract.md) · `mesh-creation-contract` | Подготовка JSON для CreateMeshes | Текущая схема; геометрия требует отдельной проверки |
 | [Пересечение с гранью](common/geometry-boundary-checks.md) · `geometry-boundary-checks` | Граница, промах или допуск локального расчёта | Исходная точка, явная классификация и проверка граничных случаев |
+| [Вершины и контуры тел в 3D](common/body-geometry-contract.md) · `body-geometry-contract` | Чтение полигонов через Get3DGeometryOfElements | Индексы в пределах тела, отдельные контуры отверстий |
 | [Назначение слоя](common/layer-assignment-verification.md) · `layer-assignment-verification` | Смена layerIndex и ошибка блокировки | Каталог индексов, состояния обоих слоёв и обратное чтение |
 | [Покрытия граней Morph](common/morph-face-surfaces.md) · `morph-face-surfaces` | Общий surfaceId не меняет ожидаемые покрытия | Полное тело, явные покрытия и отдельная проверка геометрии |
 | [Высота и видимость Wall](common/wall-visibility-readback.md) · `wall-visibility-readback` | Проверка незаданных полей после изменения стены | Полный снимок; возврат высоты и success не доказывают полного восстановления |
