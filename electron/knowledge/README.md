@@ -14,6 +14,7 @@
 | [Python](common/python-workflow.md) · `python-workflow` | Работа с SDK и зависимостями | Точные сигнатуры, отдельная среда |
 | [Перспектива и аксонометрия 3D-окна](common/projection-settings-contract.md) · `projection-settings-contract` | Изменение камеры или угла обзора | Снимок исходной проекции и проверка ветки записи в текущей схеме |
 | [Библиотечные элементы и GDL](common/library-parts-gdl.md) · `library-parts-gdl` | Окна, библиотечные части, материалы и параметры GDL | Точная схема, тип значения, поэлементный результат и чтение после изменения |
+| [Размеры дверей и окон](common/opening-size-contract.md) · `opening-size-contract` | Правка ширины и высоты двери или окна | Тип проёма, положительные размеры и отдельная проверка отметки |
 | [Ссылка поверхности на текстуру из библиотеки](common/surface-texture-reference.md) · `surface-texture-reference` | Создание поверхности с библиотечной текстурой | Имя без расширения и чтение записанной ссылки |
 | [Источник поверхностей библиотечного объекта](common/object-material-source.md) · `object-material-source` | Выбор поверхности объекта в ModifyObjects | Флаг useObjectMaterials, GUID переопределения и обратное чтение |
 | [Переопределение покрытий стены](common/wall-surface-override.md) · `wall-surface-override` | Смена покрытия одной стороны стены | Флаг overridden, идентификатор поверхности и проверка остальных сторон |

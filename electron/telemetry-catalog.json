@@ -13110,6 +13110,7 @@
     "move-elements-contract",
     "object-material-source",
     "object-rotation-contract",
+    "opening-size-contract",
     "projection-settings-contract",
     "python-workflow",
     "roof-shell-trim-contract",
